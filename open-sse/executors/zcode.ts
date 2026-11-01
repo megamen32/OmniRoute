@@ -8,9 +8,15 @@ import {
   type ExecutorExecuteResult,
   type ProviderCredentials,
 } from "./base.ts";
-import { ZcodeAppServerClient, type ZcodeClientLike } from "./zcodeProtocol.ts";
+import {
+  ZcodeAppServerClient,
+  type ZcodeClientLike,
+  type ZcodeAppServerClientOptions,
+} from "./zcodeProtocol.ts";
 import { errorResponse, sanitizeErrorMessage } from "../utils/error.ts";
 import { MAX_CURSOR_IMAGES, resolveCursorImages } from "../utils/cursorImages.ts";
+
+import { resolveZcodeRuntimeProfile } from "./zcodeRuntimeProfile.ts";
 
 const ZCODE_URL = "zcode://app-server/stdio";
 const DEFAULT_PROVIDER_ID = "builtin:zai-coding-plan";
@@ -29,7 +35,8 @@ export interface ZcodeExecutorOptions {
   startupTimeoutMs?: number;
   requestTimeoutMs?: number;
   turnTimeoutMs?: number;
-  clientFactory?: () => ZcodeClientLike;
+  runtimeProfile?: string;
+  clientFactory?: (options: ZcodeAppServerClientOptions) => ZcodeClientLike;
 }
 function asRecord(value: unknown): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonRecord) : {};
@@ -414,7 +421,15 @@ export class ZcodeExecutor extends BaseExecutor {
         sanitizeErrorMessage(error instanceof Error ? error.message : String(error))
       );
     }
-    const client = this.createClient();
+    let client: ZcodeClientLike;
+    try {
+      client = this.createClient(input.credentials);
+    } catch (error) {
+      return errorResponse(
+        400,
+        sanitizeErrorMessage(error instanceof Error ? error.message : String(error))
+      );
+    }
     let nativeQuotaScope = false;
     try {
       const workspace = {
@@ -471,8 +486,9 @@ export class ZcodeExecutor extends BaseExecutor {
         request.maxOutputTokens = Math.min(callerMax ?? nativeMaxTokens, nativeMaxTokens);
       }
       // Scope quota evidence to this native Coding Plan inference RPC.
-      nativeQuotaScope = [ACCOUNT_PROVIDER_ID, DEFAULT_PROVIDER_ID].includes(selection.providerId)
-        && /^glm-/i.test(resolution.model);
+      nativeQuotaScope =
+        [ACCOUNT_PROVIDER_ID, DEFAULT_PROVIDER_ID].includes(selection.providerId) &&
+        /^glm-/i.test(resolution.model);
       const result = asRecord(
         await withAbort(
           client.call("zcode-agent", "generateWorkspaceText", [
@@ -505,22 +521,44 @@ export class ZcodeExecutor extends BaseExecutor {
       // that the readiness guard rewrites into STREAM_EARLY_EOF.
       const nativeError = asRecord(error);
       const data = asRecord(nativeError.data);
-      const details = [nativeError, data, asRecord(data.error), asRecord(nativeError.cause),
-        asRecord(nativeError.response), asRecord(data.response)];
+      const details = [
+        nativeError,
+        data,
+        asRecord(data.error),
+        asRecord(nativeError.cause),
+        asRecord(nativeError.response),
+        asRecord(data.response),
+      ];
       const contradictoryError = details.some((detail) => {
         const code = typeof detail.code === "string" ? detail.code : "";
         const name = typeof detail.name === "string" ? detail.name : "";
-        return /auth|unauthor|forbidden|network|econn|etimed|timeout|abort|cancel|bad_gateway|service_unavailable|internal_error/i.test(`${code} ${name}`)
-          || [detail.status, detail.statusCode, detail.httpStatus].some((status) =>
-            Number.isInteger(Number(status)) && Number(status) >= 400 && Number(status) <= 599 && Number(status) !== 429);
+        return (
+          /auth|unauthor|forbidden|network|econn|etimed|timeout|abort|cancel|bad_gateway|service_unavailable|internal_error/i.test(
+            `${code} ${name}`
+          ) ||
+          [detail.status, detail.statusCode, detail.httpStatus].some(
+            (status) =>
+              Number.isInteger(Number(status)) &&
+              Number(status) >= 400 &&
+              Number(status) <= 599 &&
+              Number(status) !== 429
+          )
+        );
       });
-      const exactQuota = nativeQuotaScope && !contradictoryError && !input.signal?.aborted
-        && /^\[1310\]\[Weekly\/Monthly Limit Exhausted(?:\. Your limit will reset at [^\]\r\n]+)?\](?:\[[A-Za-z0-9_-]+\])?$/i.test((error instanceof Error ? error.message : String(error)));
+      const exactQuota =
+        nativeQuotaScope &&
+        !contradictoryError &&
+        !input.signal?.aborted &&
+        /^\[1310\]\[Weekly\/Monthly Limit Exhausted(?:\. Your limit will reset at [^\]\r\n]+)?\](?:\[[A-Za-z0-9_-]+\])?$/i.test(
+          error instanceof Error ? error.message : String(error)
+        );
       if (exactQuota) {
         // This is terminal provider quota evidence, not proof that the native
         // input was never accepted. Do not attach pre-admission/replay flags.
         return errorResponse(429, message, {
-          type: "rate_limit_error", code: "insufficient_quota", reason: "quota_exhausted",
+          type: "rate_limit_error",
+          code: "insufficient_quota",
+          reason: "quota_exhausted",
         });
       }
       return errorResponse(input.signal?.aborted ? 499 : 502, message);
@@ -534,17 +572,23 @@ export class ZcodeExecutor extends BaseExecutor {
       Number(process.env.ZCODE_TURN_TIMEOUT_MS || DEFAULT_TURN_TIMEOUT_MS)
     );
   }
-  private createClient(): ZcodeClientLike {
-    if (this.options.clientFactory) return this.options.clientFactory();
+  private createClient(credentials: ProviderCredentials): ZcodeClientLike {
+    const profile = resolveZcodeRuntimeProfile(
+      Object.hasOwn(credentials?.providerSpecificData ?? {}, "zcodeRuntimeProfile")
+        ? credentials.providerSpecificData.zcodeRuntimeProfile
+        : this.options.runtimeProfile
+    );
     const selected = defaultCommand();
-    return new ZcodeAppServerClient({
+    const options: ZcodeAppServerClientOptions = {
+      ...(profile ? { env: profile.env } : {}),
       command: this.options.command || selected.command,
       args: this.options.args || selected.args,
       cwd: this.options.cwd || process.env.ZCODE_CWD || process.cwd(),
       startupTimeoutMs:
         this.options.startupTimeoutMs ?? Number(process.env.ZCODE_STARTUP_TIMEOUT_MS || 10_000),
       requestTimeoutMs: this.options.requestTimeoutMs ?? this.turnTimeoutMs() + 10_000,
-    });
+    };
+    return this.options.clientFactory?.(options) ?? new ZcodeAppServerClient(options);
   }
   override buildHeaders(_credentials: ProviderCredentials): Record<string, string> {
     return {};

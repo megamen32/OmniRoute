@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 const HEADER_SIZE = 13;
 let input = Buffer.alloc(0);
 let handshaken = false;
@@ -137,22 +139,24 @@ function handleFrame(body) {
       )
         process.exit(2);
       response(id, {
-        text: request.messages.some(
-          (message) =>
-            Array.isArray(message.content) &&
-            message.content.some(
-              (part) =>
-                part.type === "image" &&
-                part.dataUrl === "data:image/png;base64,aGVsbG8=" &&
-                part.mediaType === "image/png"
-            )
-        )
-          ? "native image received"
-          : request.messages.some((message) => message.role === "tool")
-            ? "tool result consumed"
-            : request.tools?.length
-              ? ""
-              : "fake zcode response",
+        text: request.messages.some((message) => message.content === "fixture-profile-account")
+          ? readFileSync(join(process.env.ZCODE_DATA_BASE_DIR, "account-marker"), "utf8")
+          : request.messages.some(
+                (message) =>
+                  Array.isArray(message.content) &&
+                  message.content.some(
+                    (part) =>
+                      part.type === "image" &&
+                      part.dataUrl === "data:image/png;base64,aGVsbG8=" &&
+                      part.mediaType === "image/png"
+                  )
+              )
+            ? "native image received"
+            : request.messages.some((message) => message.role === "tool")
+              ? "tool result consumed"
+              : request.tools?.length
+                ? ""
+                : "fake zcode response",
         selection: request.selection,
         ...(request.tools?.length && !request.messages.some((message) => message.role === "tool")
           ? {
