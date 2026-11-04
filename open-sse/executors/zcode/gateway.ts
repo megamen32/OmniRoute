@@ -8,6 +8,15 @@ import { STREAM_READINESS_TIMEOUT_MS } from "../../config/constants.ts";
 import { isDraining } from "../../../src/lib/gracefulShutdown.ts";
 import { resolveSuppressThinkClose, THINKING_MARKER_HEADER } from "../../utils/thinkCloseMarker.ts";
 import { readZcodePlanGatewayProfile, type ZcodeGatewayProfile } from "./profileAuth.ts";
+import { configureUpstreamCa } from "../../mitm/upstreamTrust.ts";
+
+// The start-plan gateway may route through a local MITM (corporate-style CA).
+// Trust it once so undici's global dispatcher accepts the chain.
+try {
+  configureUpstreamCa(process.env.AGENTBRIDGE_UPSTREAM_CA_CERT || undefined);
+} catch {
+  // no CA configured or path missing — proceed with the default trust store
+}
 import { formatZcodeTransportErrorDiagnostic } from "./transportError.ts";
 
 type RecordValue = Record<string, unknown>;
