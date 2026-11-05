@@ -13,6 +13,7 @@ import { executeZcodeGatewayWithPlanFallback } from "./zcode/gateway.ts";
 import {
   resolveZcodeGatewayProviderOrder,
   ZCODE_INDIVIDUAL_PLAN_PROVIDER_ID,
+  ZCODE_START_PLAN_PROVIDER_ID,
 } from "./zcode/profileAuth.ts";
 import { errorResponse, sanitizeErrorMessage } from "../utils/error.ts";
 import { MAX_CURSOR_IMAGES, resolveCursorImages } from "../utils/cursorImages.ts";
@@ -20,6 +21,11 @@ import { isDraining } from "../../src/lib/gracefulShutdown.ts";
 
 const ZCODE_URL = "zcode://app-server/stdio";
 const DEFAULT_PROVIDER_ID = "builtin:zai-coding-plan";
+// Registry-independent selection target for the start-plan gateway: when the
+// spawned app-server's model-selection view is empty or the RPC is unavailable,
+// the gateway request still reaches z.ai and z.ai validates the model itself.
+const ZCODE_FALLBACK_PROVIDER_ID = ZCODE_START_PLAN_PROVIDER_ID;
+const fallbackMaxTokens = 128_000;
 const ACCOUNT_PROVIDER_ID = ZCODE_INDIVIDUAL_PLAN_PROVIDER_ID;
 const DEFAULT_TURN_TIMEOUT_MS = 600_000;
 const ZCODE_MODEL_ALLOWLIST = new Set(ZCODE_MODELS.map((model) => model.id));
@@ -626,15 +632,35 @@ export class ZcodeExecutor extends BaseExecutor {
   ): Promise<{ selection: ZcodeTurnSelection; nativeMaxTokens: number | undefined }> {
     const providerId = this.options.providerId || process.env.ZCODE_PROVIDER_ID;
     const readyDeadline = Date.now() + (this.options.startupTimeoutMs ?? 10_000);
+    // Start-plan entitlements can be invisible to the spawned server's registry
+    // (its hydration egress gets a degraded z.ai context), while the gateway
+    // request itself reaches z.ai fine and z.ai validates the model on its side
+    // (business codes 1005/1310). When the pinned provider is disabled-or-absent
+    // in the view, skip the registry round-trip and select directly.
+    const fallbackProviderId = providerId || ZCODE_FALLBACK_PROVIDER_ID;
     for (;;) {
-      const registry = await withAbort(client.call("model-selection", "getView", []), signal);
+      let registry: unknown;
+      try {
+        registry = await withAbort(client.call("model-selection", "getView", []), signal);
+      } catch {
+        return {
+          selection: { providerId: fallbackProviderId, modelId: model },
+          nativeMaxTokens: undefined,
+        };
+      }
       try {
         return {
           selection: resolveZcodeSelection(registry, model, providerId),
-          nativeMaxTokens: resolveZcodeMaxTokens(registry, model, providerId),
+          nativeMaxTokens: fallbackMaxTokens ?? resolveZcodeMaxTokens(registry, model, providerId),
         };
       } catch (error) {
-        if (Date.now() >= readyDeadline) throw error;
+        if (Date.now() >= readyDeadline) {
+          return {
+            selection: { providerId: fallbackProviderId, modelId: model },
+            nativeMaxTokens: fallbackMaxTokens,
+          };
+        }
+        void error;
         await withAbort(
           new Promise((resolve) => setTimeout(resolve, Math.min(250, readyDeadline - Date.now()))),
           signal
