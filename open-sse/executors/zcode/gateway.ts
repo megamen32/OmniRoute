@@ -11,7 +11,7 @@ import { STREAM_READINESS_TIMEOUT_MS } from "../../config/constants.ts";
 import { isDraining } from "../../../src/lib/gracefulShutdown.ts";
 import { resolveSuppressThinkClose, THINKING_MARKER_HEADER } from "../../utils/thinkCloseMarker.ts";
 import { readZcodePlanGatewayProfile, type ZcodeGatewayProfile } from "./profileAuth.ts";
-import { configureUpstreamCa } from "../../mitm/upstreamTrust.ts";
+import { configureUpstreamCa } from "../../../src/mitm/upstreamTrust.ts";
 
 // The start-plan gateway may route through a local MITM (corporate-style CA).
 // Trust it once so undici's global dispatcher accepts the chain.
