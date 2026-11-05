@@ -28,13 +28,20 @@ export function configureUpstreamCa(pemPath?: string): void {
 
   if (!existsSync(pemPath)) {
     // Safe error: message only contains the user-supplied path (no stack trace).
-    throw new Error(
-      `AGENTBRIDGE_UPSTREAM_CA_CERT path does not exist: ${pemPath}`,
-    );
+    throw new Error(`AGENTBRIDGE_UPSTREAM_CA_CERT path does not exist: ${pemPath}`);
   }
 
   const ca = readFileSync(pemPath, "utf8");
   const require = createRequire(import.meta.url);
-  const { Agent, setGlobalDispatcher } = require("undici") as typeof import("undici");
+  const { Agent, ProxyAgent, setGlobalDispatcher } = require("undici") as typeof import("undici");
+  // When a local egress proxy is configured, route every undici request
+  // through it instead of replacing the trust store with only the mimic CA:
+  // the proxy's CONNECT tunnel keeps the origin TLS verification on the
+  // default store (plus NODE_EXTRA_CA_CERTS), so other providers keep working.
+  const proxyUri = process.env.ZCODE_EGRESS_PROXY?.trim();
+  if (proxyUri) {
+    setGlobalDispatcher(new ProxyAgent({ uri: proxyUri }));
+    return;
+  }
   setGlobalDispatcher(new Agent({ connect: { ca } }));
 }
