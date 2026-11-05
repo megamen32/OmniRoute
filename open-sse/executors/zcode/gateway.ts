@@ -6,6 +6,7 @@ import { translateSseResponse } from "../glm.ts";
 import { translateNonStreamingResponse } from "../../handlers/responseTranslator.ts";
 import { FORMATS } from "../../translator/formats.ts";
 import { errorResponse } from "../../utils/error.ts";
+import { createProxyDispatcher } from "../../utils/proxyDispatcher.ts";
 import { ensureStreamReadiness } from "../../utils/streamReadiness.ts";
 import { STREAM_READINESS_TIMEOUT_MS } from "../../config/constants.ts";
 import { isDraining } from "../../../src/lib/gracefulShutdown.ts";
@@ -279,6 +280,11 @@ export async function executeZcodeGateway(
     : consumerCancellation.signal;
   try {
     const apiUrl = requestAuth.messagesUrl || INDIVIDUAL_GATEWAY_URL;
+    // The start-plan origin sits behind the local mimic chain; Node's global
+    // fetch ignores both the npm-undici global dispatcher and env proxies, so
+    // the egress proxy must ride on the request itself.
+    const egressProxy = process.env.ZCODE_EGRESS_PROXY?.trim();
+    const dispatcher = egressProxy ? createProxyDispatcher(egressProxy) : undefined;
     const authHeaders =
       requestAuth.authScheme === "bearer"
         ? { authorization: `Bearer ${apiKey}` }
@@ -293,6 +299,7 @@ export async function executeZcodeGateway(
       },
       body: JSON.stringify(body),
       signal,
+      ...(dispatcher ? { dispatcher } : {}),
     });
     if (!upstream.ok) {
       if (input.signal?.aborted || isDraining()) {
