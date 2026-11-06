@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { arch, homedir, release } from "node:os";
 import { join } from "node:path";
 import type { ExecuteInput, ExecutorExecuteResult } from "../base.ts";
 import { translateSseResponse } from "../glm.ts";
@@ -12,6 +13,7 @@ import { isDraining } from "../../../src/lib/gracefulShutdown.ts";
 import { resolveSuppressThinkClose, THINKING_MARKER_HEADER } from "../../utils/thinkCloseMarker.ts";
 import { readZcodePlanGatewayProfile, type ZcodeGatewayProfile } from "./profileAuth.ts";
 import { configureUpstreamCa } from "../../../src/mitm/upstreamTrust.ts";
+import { getZcodeInstallationDeviceId } from "../../../src/lib/db/zcodeIdentity.ts";
 
 // The start-plan gateway may route through a local MITM (corporate-style CA).
 // Trust it once so undici's global dispatcher accepts the chain.
@@ -33,6 +35,7 @@ const GATEWAY_HEADERS: Record<string, string> = {
 };
 export type ZcodeRequestAuth = {
   apiKey: string;
+  startPlan?: boolean;
   messagesUrl?: string;
   authScheme?: ZcodeGatewayProfile["authScheme"];
   headers?: Record<string, string>;
@@ -78,7 +81,16 @@ function linkConsumerCancellation(response: Response, controller: AbortControlle
 // Input has already passed the same validation/image preparation as native RPC.
 const ZCODE_DEVICE_ID_ENV = "ZCODE_DEVICE_ID";
 
-function nativeMetadata(): RecordValue | null {
+function nativeMetadata(input: ExecuteInput, installationDeviceId?: string): RecordValue | null {
+  if (input.credentials.accessToken && input.credentials.connectionId !== "noauth") {
+    return {
+      user_id: JSON.stringify({
+        device_id: installationDeviceId,
+        account_uuid: "",
+        session_id: "",
+      }),
+    };
+  }
   let deviceId = process.env[ZCODE_DEVICE_ID_ENV]?.trim() || "";
   let sessionId = "";
   if (!deviceId) {
@@ -91,7 +103,7 @@ function nativeMetadata(): RecordValue | null {
         if (typeof user.user_id === "string") sessionId = user.user_id;
       }
     } catch {
-      // credential store unreadable — send without metadata (weekly fallback)
+      // Credential store unavailable; omit fields that cannot be established.
     }
   }
   const raw = JSON.stringify({
@@ -102,7 +114,11 @@ function nativeMetadata(): RecordValue | null {
   return { user_id: raw };
 }
 
-export function nativeZcodeBody(input: ExecuteInput, request: RecordValue): RecordValue {
+export function nativeZcodeBody(
+  input: ExecuteInput,
+  request: RecordValue,
+  deviceId?: string
+): RecordValue {
   const model =
     input.model.toLowerCase() === "glm-5.3-flash"
       ? "GLM-5.3-Flash"
@@ -173,10 +189,8 @@ export function nativeZcodeBody(input: ExecuteInput, request: RecordValue): Reco
       input_schema: tool.inputSchema,
     };
   });
-  // z.ai meters the Start-plan entitlement per bound device/session: requests
-  // without metadata.user_id fall into the generic coding-plan weekly pool
-  // (code 1310) even with a valid session credential.
-  const metadata = nativeMetadata();
+  // Include the installation and session metadata when available.
+  const metadata = nativeMetadata(input, deviceId);
   return {
     model,
     max_tokens: Math.min(Number(request.maxOutputTokens) || 128000, 128000),
@@ -264,9 +278,17 @@ export async function executeZcodeGateway(
   requestAuth?: ZcodeRequestAuth
 ): Promise<ExecutorExecuteResult> {
   if (input.signal?.aborted || isDraining()) return errorResponse(499, "ZCode request cancelled");
+  const isOauthStart = Boolean(requestAuth?.startPlan && input.credentials.accessToken);
+  const session = isOauthStart ? "" : input.correlationId || randomUUID();
+  let deviceId: string | undefined;
+  try {
+    if (isOauthStart) deviceId = getZcodeInstallationDeviceId();
+  } catch {
+    return errorResponse(500, "ZCode installation identity is unavailable");
+  }
   let body: RecordValue;
   try {
-    body = nativeZcodeBody(input, request);
+    body = nativeZcodeBody({ ...input, correlationId: session }, request, deviceId);
   } catch {
     return errorResponse(400, "Unsupported native ZCode request or reasoning level");
   }
@@ -278,9 +300,14 @@ export async function executeZcodeGateway(
     ? AbortSignal.any([input.signal, consumerCancellation.signal])
     : consumerCancellation.signal;
   try {
-    const apiUrl = requestAuth.messagesUrl || INDIVIDUAL_GATEWAY_URL;
-    const authHeaders =
-      requestAuth.authScheme === "bearer"
+    const apiUrl =
+      requestAuth.messagesUrl ||
+      (requestAuth.startPlan
+        ? "https://zcode.z.ai/api/v1/zcode-plan/anthropic/v1/messages"
+        : INDIVIDUAL_GATEWAY_URL);
+    const authHeaders = requestAuth.startPlan
+      ? { authorization: `Bearer ${apiKey}`, "x-api-key": apiKey }
+      : requestAuth.authScheme === "bearer"
         ? { authorization: `Bearer ${apiKey}` }
         : { "x-api-key": apiKey };
     const upstream = await fetch(apiUrl, {
@@ -288,11 +315,38 @@ export async function executeZcodeGateway(
       headers: {
         ...GATEWAY_HEADERS,
         accept: input.stream ? "text/event-stream" : "application/json",
+        ...(requestAuth.startPlan
+          ? {
+              "HTTP-Referer": "https://zcode.z.ai",
+              "User-Agent": "ZCode/3.17.2",
+              "X-ZCode-App-Version": "3.17.2",
+              "X-Title": "Z Code@electron",
+              "X-Release-Channel": "production",
+              "X-Client-Language": Intl.DateTimeFormat().resolvedOptions().locale,
+              "X-Client-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+              "X-Platform": `${process.platform}-${arch()}`,
+              "X-Os-Category":
+                process.platform === "darwin"
+                  ? "macos"
+                  : process.platform === "win32"
+                    ? "windows"
+                    : "linux",
+              "X-Os-Version": release(),
+              "x-request-id": input.correlationId || randomUUID(),
+              ...(session ? { "x-session-id": session } : {}),
+              "x-zcode-session-type": "main",
+              "x-zcode-query-source": "main_turn",
+              "x-zcode-trace-id": randomUUID(),
+              "x-query-id": randomUUID(),
+              "x-zcode-agent": "glm",
+            }
+          : {}),
         ...(requestAuth.headers || {}),
         ...authHeaders,
       },
       body: JSON.stringify(body),
       signal,
+      ...(requestAuth.startPlan ? { redirect: "error" as const } : {}),
     });
     if (!upstream.ok) {
       if (input.signal?.aborted || isDraining()) {
@@ -301,8 +355,17 @@ export async function executeZcodeGateway(
       }
       const parsed = record(await upstream.json().catch(() => null)),
         error = record(parsed.error);
-      const message = String(
-        error.message ?? parsed.message ?? "Native ZCode request refused"
+      const providerCode =
+        typeof parsed.code === "number" && Number.isSafeInteger(parsed.code) && parsed.code >= 0
+          ? `ZCode ${parsed.code}: `
+          : "";
+      const message = (
+        parsed.code === 3012
+          ? "ZCode 3012: request blocked due to unusual activity"
+          : providerCode +
+            String(
+              error.message ?? parsed.message ?? parsed.msg ?? "Native ZCode request refused"
+            ).slice(0, 500)
       ).replaceAll(apiKey, "[redacted]");
       const response = errorResponse(upstream.status, message);
       const retry = upstream.headers.get("retry-after");

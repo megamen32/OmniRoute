@@ -9,7 +9,7 @@ import {
   type ProviderCredentials,
 } from "./base.ts";
 import { ZcodeAppServerClient, type ZcodeClientLike } from "./zcodeProtocol.ts";
-import { executeZcodeGatewayWithPlanFallback } from "./zcode/gateway.ts";
+import { executeZcodeGateway, executeZcodeGatewayWithPlanFallback } from "./zcode/gateway.ts";
 import {
   resolveZcodeGatewayProviderOrder,
   ZCODE_INDIVIDUAL_PLAN_PROVIDER_ID,
@@ -492,6 +492,16 @@ export class ZcodeExecutor extends BaseExecutor {
       request = await prepareZcodeRequest(input.body, resolution.model, input.signal);
     } catch (error) {
       return errorResponse(400, sanitizeErrorMessage(errorText(error)));
+    }
+    if (input.credentials.accessToken && input.credentials.connectionId !== "noauth") {
+      const apiKey = input.credentials.idToken?.trim();
+      if (!apiKey) return errorResponse(401, "The selected ZCode Start account needs a new login");
+      return executeZcodeGateway({ ...input, model: resolution.model }, request, {
+        apiKey,
+        messagesUrl: "https://zcode.z.ai/api/v1/zcode-plan/anthropic/v1/messages",
+        authScheme: "bearer",
+        startPlan: true,
+      });
     }
     if (transport === "gateway") {
       const configuredProviderId = this.options.providerId || process.env.ZCODE_PROVIDER_ID;

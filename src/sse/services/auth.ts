@@ -946,6 +946,7 @@ async function materializeConnection(
     apiKey: connection.apiKey,
     accessToken: connection.accessToken,
     refreshToken: connection.refreshToken,
+    idToken: connection.provider === "zcode" ? connection.idToken : undefined,
     expiresAt: connection.tokenExpiresAt || connection.expiresAt || null,
     projectId: connection.projectId,
     defaultModel: connection.defaultModel || null,
@@ -1012,7 +1013,24 @@ export async function getProviderCredentials(
       NOAUTH_PROVIDERS as Record<string, { noAuth?: boolean } | undefined>,
       WEB_COOKIE_PROVIDERS as Record<string, { noAuth?: boolean } | undefined>,
     ];
-    if (providerMaps.some((map) => map[resolvedId]?.noAuth)) {
+    const pinnedZcodeAccount =
+      resolvedId === "zcode" &&
+      typeof options.forcedConnectionId === "string" &&
+      options.forcedConnectionId.trim().length > 0 &&
+      options.forcedConnectionId !== SYNTHETIC_NOAUTH_CONNECTION_ID;
+    const hasZcodeAccounts =
+      resolvedId === "zcode" &&
+      options.forcedConnectionId !== SYNTHETIC_NOAUTH_CONNECTION_ID &&
+      (await getCachedRawProviderConnections({ provider: resolvedId, isActive: true })).some(
+        (connection) =>
+          !allowedConnections?.length ||
+          allowedConnections.includes(toProviderConnection(connection).id)
+      );
+    if (
+      providerMaps.some((map) => map[resolvedId]?.noAuth) &&
+      !pinnedZcodeAccount &&
+      !hasZcodeAccounts
+    ) {
       if (await isNoAuthProviderBlockedBySettings(resolvedId)) return null;
       // #3061: there is only one synthetic "noauth" connection for a no-auth
       // provider. If the caller already tried and excluded it (account-fallback
@@ -1173,7 +1191,12 @@ export async function getProviderCredentials(
     // excluded, and simply is not present in the current active/allowed pool at all (e.g.
     // an operator deactivated it). Detect exactly that case *before* calling the resolver,
     // so it never gets folded in with the intentional-release cases above.
-    if (isForcedConnectionMissingFromPool(forcedConnectionId, excludedConnectionIds, connections)) {
+    if (pinnedZcodeAccount) {
+      // An explicit Z-code profile must never become a different account.
+      connections = connections.filter((conn) => conn.id === forcedConnectionId);
+    } else if (
+      isForcedConnectionMissingFromPool(forcedConnectionId, excludedConnectionIds, connections)
+    ) {
       // Route through the existing "target has no eligible credentials" recoverable path
       // (the connections.length === 0 branch just below) instead of falling through to the
       // full active pool. That path already returns null/CONNECTION_INELIGIBLE, which the
@@ -1293,7 +1316,23 @@ export async function getProviderCredentials(
         const terminalConnections = allConnections.filter(isTerminalConnectionStatus);
         if (terminalConnections.length === allConnections.length) {
           invalidateManagedLease(options, "AUTHORIZATION_CHANGED");
-          const syntheticFallback = await maybeSyntheticNoAuthFallback(
+          const syntheticFallback = pinnedZcodeAccount
+            ? null
+            : await maybeSyntheticNoAuthFallback(
+                resolvedId,
+                excludedConnectionIds,
+                allowedConnections,
+                false,
+                requestedModel,
+                options.connectionRestrictionSources
+              );
+          if (syntheticFallback) return syntheticFallback;
+          return buildAllExpiredCredentials(terminalConnections);
+        }
+      }
+      const syntheticFallback = pinnedZcodeAccount
+        ? null
+        : await maybeSyntheticNoAuthFallback(
             resolvedId,
             excludedConnectionIds,
             allowedConnections,
@@ -1301,18 +1340,6 @@ export async function getProviderCredentials(
             requestedModel,
             options.connectionRestrictionSources
           );
-          if (syntheticFallback) return syntheticFallback;
-          return buildAllExpiredCredentials(terminalConnections);
-        }
-      }
-      const syntheticFallback = await maybeSyntheticNoAuthFallback(
-        resolvedId,
-        excludedConnectionIds,
-        allowedConnections,
-        false,
-        requestedModel,
-        options.connectionRestrictionSources
-      );
       if (syntheticFallback) return syntheticFallback;
       const jinaEnvCredentials = buildJinaEnvCredentials(resolvedId, {
         forcedConnectionId,
@@ -1575,14 +1602,16 @@ export async function getProviderCredentials(
           connectionsCount: connections.length,
         };
       }
-      const syntheticFallback = await maybeSyntheticNoAuthFallback(
-        resolvedId,
-        excludedConnectionIds,
-        allowedConnections,
-        false,
-        requestedModel,
-        options.connectionRestrictionSources
-      );
+      const syntheticFallback = pinnedZcodeAccount
+        ? null
+        : await maybeSyntheticNoAuthFallback(
+            resolvedId,
+            excludedConnectionIds,
+            allowedConnections,
+            false,
+            requestedModel,
+            options.connectionRestrictionSources
+          );
       if (syntheticFallback) return syntheticFallback;
 
       // #7611: isActive terminal rows never hit the inactive allExpired branch.
