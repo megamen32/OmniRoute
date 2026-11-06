@@ -88,7 +88,17 @@ test("route saves separate encrypted connections for both regions", async () => 
     });
     assert.equal(selected?.idToken, `jwt-${family}`);
     assert.equal(selected?.accessToken, `access-${family}`);
+    const individual = await auth.getProviderCredentials("zcode-individual", null, null, null, {
+      forcedConnectionId: ids[index],
+    });
+    assert.equal(individual?.connectionId, ids[index]);
+    assert.equal(individual?.accessToken, `access-${family}`);
   }
+  const denied = await auth.getProviderCredentials("zcode-individual", null, [ids[0]], null, {
+    forcedConnectionId: ids[1],
+  });
+  assert.equal(denied?.blockedByKeyPolicy, true);
+  assert.equal(denied?.accessToken, undefined);
 });
 
 test("reauthorization updates the same account and rejects a different identity", async () => {

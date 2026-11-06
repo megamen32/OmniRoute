@@ -1014,7 +1014,7 @@ export async function getProviderCredentials(
       WEB_COOKIE_PROVIDERS as Record<string, { noAuth?: boolean } | undefined>,
     ];
     const pinnedZcodeAccount =
-      resolvedId === "zcode" &&
+      (resolvedId === "zcode" || resolvedId === "zcode-individual") &&
       typeof options.forcedConnectionId === "string" &&
       options.forcedConnectionId.trim().length > 0 &&
       options.forcedConnectionId !== SYNTHETIC_NOAUTH_CONNECTION_ID;
@@ -1103,7 +1103,10 @@ export async function getProviderCredentials(
     const sessionAffinityTtlMs = resolveSessionAffinityTtlMs(provider, options, settings);
 
     // Fix #922: Check for aliases (nvidia/nvidia_nim) to ensure credentials are found
-    const providersToSearch = await getProviderSearchPool(provider);
+    const providersToSearch =
+      resolvedId === "zcode-individual" && pinnedZcodeAccount
+        ? ["zcode"]
+        : await getProviderSearchPool(provider);
     const connectionResults = await Promise.all(
       providersToSearch.map((p) => getCachedRawProviderConnections({ provider: p, isActive: true }))
     );
