@@ -1,0 +1,93 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ZcodeProjectTokenResolver } from "../../open-sse/executors/zcode/projectToken.ts";
+
+test("resolves one existing BigModel project key and shares concurrent token issuance", async () => {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const request: typeof fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.endsWith("getCustomerInfo"))
+      return Response.json({
+        code: 200,
+        data: {
+          organizations: [
+            {
+              organizationId: "org",
+              organizationName: "默认机构",
+              projects: [
+                { projectId: "team", projectType: 2 },
+                { projectId: "personal", projectName: "默认项目" },
+              ],
+            },
+          ],
+        },
+      });
+    if (url.endsWith("/api_keys"))
+      return Response.json({ code: 200, data: [{ name: "zcode-api-key", apiKey: "key" }] });
+    assert.equal(new Headers(init?.headers).get("authorization"), "Bearer business");
+    return Response.json({
+      code: 200,
+      data: {
+        accessToken: "project",
+        tokenType: "Bearer",
+        expiresIn: 600,
+        expiresAt: Date.now() / 1000 + 600,
+      },
+    });
+  };
+  const resolver = new ZcodeProjectTokenResolver(request);
+  const identity = {
+    connectionId: "account",
+    family: "bigmodel" as const,
+    accessToken: "business",
+  };
+  assert.deepEqual(await Promise.all([resolver.resolve(identity), resolver.resolve(identity)]), [
+    "project",
+    "project",
+  ]);
+  assert.equal(await resolver.resolve(identity), "project");
+  assert.equal(calls.length, 3);
+  assert.match(calls[1].url, /projects\/personal\/api_keys$/);
+  assert.equal(new Headers(calls[1].init?.headers).get("authorization"), "business");
+  assert.equal(calls[2].init?.method, "POST");
+});
+
+test("does not create a key or issue a token if existing key is absent", async () => {
+  let calls = 0;
+  const request: typeof fetch = async () =>
+    ++calls === 1
+      ? Response.json({
+          code: 200,
+          data: {
+            organizations: [{ organizationId: "org", projects: [{ projectId: "personal" }] }],
+          },
+        })
+      : Response.json({ code: 200, data: [] });
+  const resolver = new ZcodeProjectTokenResolver(request);
+  await assert.rejects(
+    resolver.resolve({ connectionId: "account", family: "bigmodel", accessToken: "business" })
+  );
+  assert.equal(calls, 2);
+});
+
+test("rejects duplicate names even when one key has a malformed locator", async () => {
+  let calls = 0;
+  const request: typeof fetch = async () =>
+    ++calls === 1
+      ? Response.json({
+          code: 200,
+          data: {
+            organizations: [{ organizationId: "org", projects: [{ projectId: "personal" }] }],
+          },
+        })
+      : Response.json({
+          code: 200,
+          data: [{ name: "zcode-api-key", apiKey: "key" }, { name: "zcode-api-key" }],
+        });
+  const resolver = new ZcodeProjectTokenResolver(request);
+  await assert.rejects(
+    resolver.resolve({ connectionId: "account", family: "bigmodel", accessToken: "business" })
+  );
+  assert.equal(calls, 2);
+});
