@@ -60,6 +60,48 @@ test("isolates family flows, hides poll token, and completes each grant once", a
   assert.equal(saved[1].data.refreshToken, "refresh-bigmodel");
 });
 
+test("both families accept grants without refresh tokens or token expiry", async () => {
+  let requests = 0;
+  globalThis.fetch = async (input, init) => {
+    requests++;
+    if (String(input).endsWith("/init")) {
+      const family = JSON.parse(String(init?.body)).provider;
+      return Response.json({
+        code: 0,
+        data: {
+          flow_id: family,
+          authorize_url: "https://example.com/login",
+          expires_at: Date.now() / 1000 + 300,
+          poll_interval_sec: 1,
+        },
+      });
+    }
+    const family = String(input).split("/").pop()!;
+    return Response.json({
+      code: 0,
+      data: {
+        status: "ready",
+        token: `jwt-${family}`,
+        user: { user_id: `user-${family}` },
+        [family]: { access_token: `access-${family}` },
+      },
+    });
+  };
+  for (const family of ["zai", "bigmodel"] as const) {
+    const session = await startZcodeLogin(family, "owner");
+    let writes = 0;
+    const persist = async (_family: string, data: { refreshToken?: string }) => {
+      writes++;
+      assert.equal(data.refreshToken, undefined);
+      return { id: family };
+    };
+    assert.equal((await pollZcodeLogin(session.sessionId, "owner", persist)).status, "ok");
+    assert.equal((await pollZcodeLogin(session.sessionId, "owner", persist)).status, "ok");
+    assert.equal(writes, 1);
+  }
+  assert.equal(requests, 4, "completed grants must not trigger another upstream poll or refresh");
+});
+
 test("rejects invalid upstream responses and expires failed flows", async () => {
   globalThis.fetch = async () =>
     Response.json({

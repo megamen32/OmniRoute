@@ -313,6 +313,42 @@ test("a Start JWT goes only to the ZCode Start endpoint with account metadata", 
   assert.equal(calls, 1);
 });
 
+test("Start OAuth preserves the configured gateway proxy dispatcher", async (t) => {
+  const previous = process.env.ZCODE_EGRESS_PROXY;
+  process.env.ZCODE_EGRESS_PROXY = "http://127.0.0.1:12345";
+  t.after(() => {
+    if (previous === undefined) delete process.env.ZCODE_EGRESS_PROXY;
+    else process.env.ZCODE_EGRESS_PROXY = previous;
+  });
+  let called = false;
+  t.mock.method(globalThis, "fetch", async (_url: unknown, options: RequestInit = {}) => {
+    called = true;
+    assert.ok((options as RequestInit & { dispatcher?: unknown }).dispatcher);
+    assert.equal(new Headers(options.headers).get("x-api-key"), "fixture-jwt");
+    return Response.json({
+      id: "msg",
+      type: "message",
+      role: "assistant",
+      model: "GLM-5.3-Flash",
+      content: [{ type: "text", text: "ok" }],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  });
+  const selected = {
+    ...input,
+    stream: false,
+    credentials: { accessToken: "oauth", connectionId: "account" },
+  };
+  const result = await executeZcodeGateway(selected, native, {
+    apiKey: "fixture-jwt",
+    startPlan: true,
+  });
+  assert.ok(!(result instanceof Response));
+  assert.equal(result.response.status, 200);
+  assert.equal(called, true);
+});
+
 test("missing scoped credential and pre-aborted request do not dispatch", async (t) => {
   const f = fixture();
   let calls = 0;
