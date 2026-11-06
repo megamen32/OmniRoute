@@ -76,10 +76,11 @@ function backend(t: TestContext, key: string, respond: () => Response) {
 }
 
 test("native request maps model, budget and reasoning effort", () => {
-  assert.deepEqual(nativeZcodeBody(input, native), {
+  const { metadata, ...mapped } = nativeZcodeBody(input, native);
+  assert.ok(metadata && typeof metadata === "object");
+  assert.deepEqual(mapped, {
     model: "GLM-5.3-Flash",
     max_tokens: 2048,
-    metadata: {},
     messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }],
     thinking: { type: "enabled" },
     output_config: { effort: "low" },
@@ -271,6 +272,45 @@ test("tool output and usage translate; upstream refusal is returned without repl
     assert.equal(refusal.headers.get("retry-after"), "30");
   }
   assert.deepEqual(counts, { inference: 4 });
+});
+
+test("a Start JWT goes only to the ZCode Start endpoint with account metadata", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url: unknown, options: RequestInit = {}) => {
+    calls++;
+    assert.equal(String(url), "https://zcode.z.ai/api/v1/zcode-plan/anthropic/v1/messages");
+    assert.equal(new Headers(options.headers).get("authorization"), "Bearer fixture-start-jwt");
+    const sent = JSON.parse(String(options.body));
+    assert.match(JSON.parse(sent.metadata.user_id).device_id, /^[0-9a-f-]{36}$/);
+    assert.notEqual(JSON.parse(sent.metadata.user_id).device_id, "b");
+    assert.equal(JSON.parse(sent.metadata.user_id).session_id, "");
+    assert.equal(new Headers(options.headers).has("x-session-id"), false);
+    return Response.json({
+      id: "msg",
+      type: "message",
+      role: "assistant",
+      model: "GLM-5.3-Flash",
+      content: [{ type: "text", text: "ok" }],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  });
+  const selected = {
+    ...input,
+    stream: false,
+    credentials: {
+      accessToken: "oauth",
+      connectionId: "b",
+      providerSpecificData: { family: "bigmodel", userId: "account-b" },
+    },
+  };
+  const result = await executeZcodeGateway(selected, native, {
+    apiKey: "fixture-start-jwt",
+    startPlan: true,
+  });
+  assert.ok(!(result instanceof Response));
+  assert.equal(result.response.status, 200);
+  assert.equal(calls, 1);
 });
 
 test("missing scoped credential and pre-aborted request do not dispatch", async (t) => {
