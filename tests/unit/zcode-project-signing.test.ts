@@ -13,6 +13,18 @@ test("rejects malformed project credentials before making a network request", as
   assert.equal(calls, 0);
 });
 
+test("does not send an unsigned inference request after handshake rejection", async () => {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = `${encode({ alg: "HS256", typ: "JWT", sign_type: "SIGN" })}.${encode({ token_use: "project_access", api_key: "test" })}.signature`;
+  let calls = 0;
+  const mock: typeof fetch = async () => {
+    calls++;
+    return new Response(null, { status: 403 });
+  };
+  await assert.rejects(fetchSignedZcodeProject(token, {}, "session", mock));
+  assert.equal(calls, 1);
+});
+
 test("signs project handshake and streams the signed response without buffering", async () => {
   const id = "test-project-id",
     session = "test-session",
