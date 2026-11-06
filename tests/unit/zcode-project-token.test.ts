@@ -91,3 +91,41 @@ test("rejects duplicate names even when one key has a malformed locator", async 
   );
   assert.equal(calls, 2);
 });
+
+test("isolates cached project tokens by OAuth account", async () => {
+  let issued = 0;
+  const request: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("getCustomerInfo"))
+      return Response.json({
+        code: 200,
+        data: { organizations: [{ organizationId: "org", projects: [{ projectId: "personal" }] }] },
+      });
+    if (url.endsWith("/api_keys"))
+      return Response.json({ code: 200, data: [{ name: "zcode-api-key", apiKey: "key" }] });
+    issued++;
+    return Response.json({
+      code: 200,
+      data: {
+        accessToken: new Headers(init?.headers).get("authorization"),
+        tokenType: "Bearer",
+        expiresIn: 600,
+        expiresAt: Date.now() / 1000 + 600,
+      },
+    });
+  };
+  const resolver = new ZcodeProjectTokenResolver(request);
+  assert.equal(
+    await resolver.resolve({ connectionId: "a", family: "bigmodel", accessToken: "a" }),
+    "Bearer a"
+  );
+  assert.equal(
+    await resolver.resolve({ connectionId: "b", family: "bigmodel", accessToken: "b" }),
+    "Bearer b"
+  );
+  assert.equal(
+    await resolver.resolve({ connectionId: "a", family: "bigmodel", accessToken: "new" }),
+    "Bearer new"
+  );
+  assert.equal(issued, 3);
+});
