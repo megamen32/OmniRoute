@@ -56,6 +56,34 @@ export class ZcodeProjectTokenResolver {
     family: Identity["family"]
   ): Promise<{ token: string; refreshAt: number }> {
     const origin = family === "zai" ? "https://api.z.ai" : "https://bigmodel.cn";
+    let businessExpiry = Infinity;
+    if (family === "zai") {
+      const started = Date.now();
+      const response = await this.request(`${origin}/api/auth/z/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: business }),
+        redirect: "error",
+        signal: AbortSignal.timeout(15000),
+      });
+      const envelope = obj(await response.json()),
+        data = obj(envelope.data);
+      if (
+        !response.ok ||
+        envelope.success === false ||
+        (envelope.code !== undefined && !["0", "200"].includes(String(envelope.code)))
+      )
+        throw new Error("ZCode business authorization unavailable");
+      const exchanged = str(data.access_token) || str(data.accessToken);
+      if (!exchanged) throw new Error("ZCode business authorization unavailable");
+      business = exchanged;
+      if (
+        typeof data.expires_in === "number" &&
+        Number.isFinite(data.expires_in) &&
+        data.expires_in > 0
+      )
+        businessExpiry = started + data.expires_in * 1000;
+    }
     const get = async (url: string, keyList = false) => {
       const response = await this.request(url, {
         headers: { authorization: keyList && family === "zai" ? `Bearer ${business}` : business },
@@ -115,6 +143,9 @@ export class ZcodeProjectTokenResolver {
     const expiry = Math.min(data.expiresAt * 1000, start + data.expiresIn * 1000);
     if (!Number.isFinite(expiry) || expiry <= Date.now())
       throw new Error("ZCode project token expired");
-    return { token: str(data.accessToken), refreshAt: Math.max(start, expiry - 120000) };
+    return {
+      token: str(data.accessToken),
+      refreshAt: Math.max(start, Math.min(expiry - 120000, businessExpiry - 300000)),
+    };
   }
 }

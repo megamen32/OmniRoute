@@ -278,7 +278,8 @@ export async function fetchSignedZcodeProject(
     headers: {
       "content-type": "application/json",
       "anthropic-version": "2023-06-01",
-      accept: (body as { stream?: boolean }).stream === true ? "text/event-stream" : "application/json",
+      accept:
+        (body as { stream?: boolean }).stream === true ? "text/event-stream" : "application/json",
       "x-api-key": token,
       "x-session-id": session,
       "x-client-ts": requestTs,

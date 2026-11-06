@@ -69,6 +69,8 @@ test("individual OAuth delivers text before upstream completes", async (t) => {
   t.mock.method(globalThis, "fetch", async (input: unknown) => {
     const url = String(input);
     urls.push(url);
+    if (url.endsWith("/api/auth/z/login"))
+      return Response.json({ code: 200, data: { access_token: "business", expires_in: 600 } });
     if (url.endsWith("getCustomerInfo"))
       return Response.json({
         code: 200,

@@ -304,11 +304,14 @@ export async function executeZcodeGateway(
     ? AbortSignal.any([input.signal, consumerCancellation.signal])
     : consumerCancellation.signal;
   try {
-    const apiUrl =
-      requestAuth.messagesUrl ||
-      (requestAuth.startPlan
-        ? "https://zcode.z.ai/api/v1/zcode-plan/anthropic/v1/messages"
-        : INDIVIDUAL_GATEWAY_URL);
+    const apiUrl = requestAuth.projectSigned
+      ? requestAuth.projectFamily === "zai"
+        ? "https://api.z.ai/api/anthropic/v1/messages"
+        : "https://open.bigmodel.cn/api/anthropic/v1/messages"
+      : requestAuth.messagesUrl ||
+        (requestAuth.startPlan
+          ? "https://zcode.z.ai/api/v1/zcode-plan/anthropic/v1/messages"
+          : INDIVIDUAL_GATEWAY_URL);
     const egressProxy = process.env.ZCODE_EGRESS_PROXY?.trim();
     const dispatcher = egressProxy ? createProxyDispatcher(egressProxy) : undefined;
     const authHeaders = requestAuth.startPlan

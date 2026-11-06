@@ -135,6 +135,13 @@ test("keeps global OAuth and project lookup on the Z.ai origin", async () => {
   const request: typeof fetch = async (input, init) => {
     const url = String(input);
     calls.push({ url, auth: new Headers(init?.headers).get("authorization") });
+    if (url.endsWith("/api/auth/z/login")) {
+      assert.equal(JSON.parse(String(init?.body)).token, "global-business");
+      return Response.json({
+        code: 200,
+        data: { access_token: "exchanged-business", expires_in: 600 },
+      });
+    }
     if (url.endsWith("getCustomerInfo"))
       return Response.json({
         code: 200,
@@ -163,6 +170,6 @@ test("keeps global OAuth and project lookup on the Z.ai origin", async () => {
   assert.ok(calls.every((c) => c.url.startsWith("https://api.z.ai/")));
   assert.deepEqual(
     calls.map((c) => c.auth),
-    ["global-business", "Bearer global-business", "Bearer global-business"]
+    [null, "exchanged-business", "Bearer exchanged-business", "Bearer exchanged-business"]
   );
 });
