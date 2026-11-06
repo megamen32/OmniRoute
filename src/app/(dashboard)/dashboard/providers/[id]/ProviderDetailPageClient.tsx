@@ -707,7 +707,7 @@ export default function ProviderDetailPageClient() {
             />
           ) : (
             <>
-              <ConnectionPinTip />
+              <ConnectionPinTip providerId={providerId} />
               <CoolingConnectionsPanel
                 connections={connections}
                 onClearCooldown={handleClearCooldown}
