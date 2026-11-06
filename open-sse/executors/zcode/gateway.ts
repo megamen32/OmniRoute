@@ -15,6 +15,7 @@ import { resolveSuppressThinkClose, THINKING_MARKER_HEADER } from "../../utils/t
 import { readZcodePlanGatewayProfile, type ZcodeGatewayProfile } from "./profileAuth.ts";
 import { configureUpstreamCa } from "../../../src/mitm/upstreamTrust.ts";
 import { getZcodeInstallationDeviceId } from "../../../src/lib/db/zcodeIdentity.ts";
+import { fetchSignedZcodeProject } from "./nativeProtocol.ts";
 
 // The start-plan gateway may route through a local MITM (corporate-style CA).
 // Trust it once so undici's global dispatcher accepts the chain.
@@ -37,6 +38,7 @@ const GATEWAY_HEADERS: Record<string, string> = {
 export type ZcodeRequestAuth = {
   apiKey: string;
   startPlan?: boolean;
+  projectSigned?: boolean;
   messagesUrl?: string;
   authScheme?: ZcodeGatewayProfile["authScheme"];
   headers?: Record<string, string>;
@@ -313,45 +315,47 @@ export async function executeZcodeGateway(
       : requestAuth.authScheme === "bearer"
         ? { authorization: `Bearer ${apiKey}` }
         : { "x-api-key": apiKey };
-    const upstream = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        ...GATEWAY_HEADERS,
-        accept: input.stream ? "text/event-stream" : "application/json",
-        ...(requestAuth.startPlan
-          ? {
-              "HTTP-Referer": "https://zcode.z.ai",
-              "User-Agent": "ZCode/3.17.2",
-              "X-ZCode-App-Version": "3.17.2",
-              "X-Title": "Z Code@electron",
-              "X-Release-Channel": "production",
-              "X-Client-Language": Intl.DateTimeFormat().resolvedOptions().locale,
-              "X-Client-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
-              "X-Platform": `${process.platform}-${arch()}`,
-              "X-Os-Category":
-                process.platform === "darwin"
-                  ? "macos"
-                  : process.platform === "win32"
-                    ? "windows"
-                    : "linux",
-              "X-Os-Version": release(),
-              "x-request-id": input.correlationId || randomUUID(),
-              ...(session ? { "x-session-id": session } : {}),
-              "x-zcode-session-type": "main",
-              "x-zcode-query-source": "main_turn",
-              "x-zcode-trace-id": randomUUID(),
-              "x-query-id": randomUUID(),
-              "x-zcode-agent": "glm",
-            }
-          : {}),
-        ...(requestAuth.headers || {}),
-        ...authHeaders,
-      },
-      body: JSON.stringify(body),
-      signal,
-      ...(dispatcher ? { dispatcher } : {}),
-      ...(requestAuth.startPlan ? { redirect: "error" as const } : {}),
-    });
+    const upstream = requestAuth.projectSigned
+      ? await fetchSignedZcodeProject(apiKey, body, session, fetch, signal)
+      : await fetch(apiUrl, {
+          method: "POST",
+          headers: {
+            ...GATEWAY_HEADERS,
+            accept: input.stream ? "text/event-stream" : "application/json",
+            ...(requestAuth.startPlan
+              ? {
+                  "HTTP-Referer": "https://zcode.z.ai",
+                  "User-Agent": "ZCode/3.17.2",
+                  "X-ZCode-App-Version": "3.17.2",
+                  "X-Title": "Z Code@electron",
+                  "X-Release-Channel": "production",
+                  "X-Client-Language": Intl.DateTimeFormat().resolvedOptions().locale,
+                  "X-Client-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  "X-Platform": `${process.platform}-${arch()}`,
+                  "X-Os-Category":
+                    process.platform === "darwin"
+                      ? "macos"
+                      : process.platform === "win32"
+                        ? "windows"
+                        : "linux",
+                  "X-Os-Version": release(),
+                  "x-request-id": input.correlationId || randomUUID(),
+                  ...(session ? { "x-session-id": session } : {}),
+                  "x-zcode-session-type": "main",
+                  "x-zcode-query-source": "main_turn",
+                  "x-zcode-trace-id": randomUUID(),
+                  "x-query-id": randomUUID(),
+                  "x-zcode-agent": "glm",
+                }
+              : {}),
+            ...(requestAuth.headers || {}),
+            ...authHeaders,
+          },
+          body: JSON.stringify(body),
+          signal,
+          ...(dispatcher ? { dispatcher } : {}),
+          ...(requestAuth.startPlan ? { redirect: "error" as const } : {}),
+        });
     if (!upstream.ok) {
       if (input.signal?.aborted || isDraining()) {
         await upstream.body?.cancel();

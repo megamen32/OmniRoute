@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+test("individual OAuth selection never silently falls back to Start for unsupported region", async (t) => {
+  const { ZcodeExecutor } = await import("../../open-sse/executors/zcode.ts");
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return Response.json({});
+  });
+  const result = await new ZcodeExecutor({
+    provider: "zcode-individual",
+    providerId: "account:zai-individual-coding-plan",
+  }).execute({
+    model: "glm-5.3-flash",
+    body: { messages: [{ role: "user", content: "hi" }] },
+    stream: false,
+    credentials: {
+      accessToken: "oauth",
+      idToken: "start-jwt",
+      connectionId: "a",
+      providerSpecificData: { family: "zai" },
+    },
+  });
+  assert.equal(("response" in result ? result.response : result).status, 401);
+  assert.equal(calls, 0);
+});
+
 test("each ZCode Start account sends its own ZCode JWT and identity", async (t) => {
   const { ZcodeExecutor } = await import("../../open-sse/executors/zcode.ts");
   const calls: { url: string; authorization: string | null; device: string }[] = [];

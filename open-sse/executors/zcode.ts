@@ -10,6 +10,7 @@ import {
 } from "./base.ts";
 import { ZcodeAppServerClient, type ZcodeClientLike } from "./zcodeProtocol.ts";
 import { executeZcodeGateway, executeZcodeGatewayWithPlanFallback } from "./zcode/gateway.ts";
+import { ZcodeProjectTokenResolver } from "./zcode/projectToken.ts";
 import {
   resolveZcodeGatewayProviderOrder,
   ZCODE_INDIVIDUAL_PLAN_PROVIDER_ID,
@@ -20,6 +21,7 @@ import { MAX_CURSOR_IMAGES, resolveCursorImages } from "../utils/cursorImages.ts
 import { isDraining } from "../../src/lib/gracefulShutdown.ts";
 
 const ZCODE_URL = "zcode://app-server/stdio";
+const projectTokens = new ZcodeProjectTokenResolver();
 const DEFAULT_PROVIDER_ID = "builtin:zai-coding-plan";
 // Registry-independent selection target for the start-plan gateway: when the
 // spawned app-server's model-selection view is empty or the RPC is unavailable,
@@ -494,6 +496,29 @@ export class ZcodeExecutor extends BaseExecutor {
       return errorResponse(400, sanitizeErrorMessage(errorText(error)));
     }
     if (input.credentials.accessToken && input.credentials.connectionId !== "noauth") {
+      if (this.options.provider === "zcode-individual") {
+        if (
+          input.credentials.providerSpecificData?.family !== "bigmodel" ||
+          !input.credentials.connectionId
+        )
+          return errorResponse(
+            401,
+            "Individual authorization is unavailable for the selected region"
+          );
+        try {
+          const apiKey = await projectTokens.resolve({
+            family: "bigmodel",
+            connectionId: input.credentials.connectionId,
+            accessToken: input.credentials.accessToken,
+          });
+          return executeZcodeGateway({ ...input, model: resolution.model }, request, {
+            apiKey,
+            projectSigned: true,
+          });
+        } catch {
+          return errorResponse(401, "Individual project authorization is unavailable");
+        }
+      }
       const apiKey = input.credentials.idToken?.trim();
       if (!apiKey) return errorResponse(401, "The selected ZCode Start account needs a new login");
       return executeZcodeGateway({ ...input, model: resolution.model }, request, {

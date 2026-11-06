@@ -14,7 +14,7 @@ const origin = "https://bigmodel.cn";
 /** Resolves a project token without creating keys or persisting project credentials. */
 export class ZcodeProjectTokenResolver {
   private readonly cache = new Map<string, CacheEntry>();
-  constructor(private readonly request: typeof fetch = fetch) {}
+  constructor(private readonly request: typeof fetch = (...args) => fetch(...args)) {}
 
   async resolve(identity: Identity): Promise<string> {
     const business = identity.accessToken.trim().replace(/^Bearer\s+/i, "");
