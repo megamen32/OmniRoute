@@ -39,6 +39,7 @@ export type ZcodeRequestAuth = {
   apiKey: string;
   startPlan?: boolean;
   projectSigned?: boolean;
+  projectFamily?: "bigmodel" | "zai";
   messagesUrl?: string;
   authScheme?: ZcodeGatewayProfile["authScheme"];
   headers?: Record<string, string>;
@@ -316,7 +317,14 @@ export async function executeZcodeGateway(
         ? { authorization: `Bearer ${apiKey}` }
         : { "x-api-key": apiKey };
     const upstream = requestAuth.projectSigned
-      ? await fetchSignedZcodeProject(apiKey, body, session, fetch, signal)
+      ? await fetchSignedZcodeProject(
+          apiKey,
+          body,
+          session,
+          fetch,
+          signal,
+          requestAuth.projectFamily
+        )
       : await fetch(apiUrl, {
           method: "POST",
           headers: {

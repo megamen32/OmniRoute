@@ -129,3 +129,40 @@ test("isolates cached project tokens by OAuth account", async () => {
   );
   assert.equal(issued, 3);
 });
+
+test("keeps global OAuth and project lookup on the Z.ai origin", async () => {
+  const calls: { url: string; auth: string | null }[] = [];
+  const request: typeof fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, auth: new Headers(init?.headers).get("authorization") });
+    if (url.endsWith("getCustomerInfo"))
+      return Response.json({
+        code: 200,
+        data: { organizations: [{ organizationId: "org", projects: [{ projectId: "personal" }] }] },
+      });
+    if (url.endsWith("/api_keys"))
+      return Response.json({ code: 200, data: [{ name: "zcode-api-key", apiKey: "key" }] });
+    return Response.json({
+      code: 200,
+      data: {
+        accessToken: "project",
+        tokenType: "Bearer",
+        expiresIn: 600,
+        expiresAt: Date.now() / 1000 + 600,
+      },
+    });
+  };
+  assert.equal(
+    await new ZcodeProjectTokenResolver(request).resolve({
+      connectionId: "zai",
+      family: "zai",
+      accessToken: "global-business",
+    }),
+    "project"
+  );
+  assert.ok(calls.every((c) => c.url.startsWith("https://api.z.ai/")));
+  assert.deepEqual(
+    calls.map((c) => c.auth),
+    ["global-business", "Bearer global-business", "Bearer global-business"]
+  );
+});

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-type Identity = { connectionId: string; family: "bigmodel"; accessToken: string };
+type Identity = { connectionId: string; family: "bigmodel" | "zai"; accessToken: string };
 type CacheEntry = { token?: string; refreshAt?: number; pending?: Promise<string> };
 type Obj = Record<string, unknown>;
 function obj(v: unknown): Obj {
@@ -9,7 +9,6 @@ function obj(v: unknown): Obj {
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
-const origin = "https://bigmodel.cn";
 
 /** Resolves a project token without creating keys or persisting project credentials. */
 export class ZcodeProjectTokenResolver {
@@ -18,7 +17,7 @@ export class ZcodeProjectTokenResolver {
 
   async resolve(identity: Identity): Promise<string> {
     const business = identity.accessToken.trim().replace(/^Bearer\s+/i, "");
-    if (!identity.connectionId || identity.family !== "bigmodel" || !business)
+    if (!identity.connectionId || !["bigmodel", "zai"].includes(identity.family) || !business)
       throw new Error("ZCode project authorization unavailable");
     const key = createHash("sha256")
       .update(JSON.stringify([identity.connectionId, identity.family, business]))
@@ -35,7 +34,7 @@ export class ZcodeProjectTokenResolver {
       this.cache.set(key, entry);
     }
     const current = entry;
-    const pending = this.issue(business)
+    const pending = this.issue(business, identity.family)
       .then(({ token, refreshAt }) => {
         current.token = token;
         current.refreshAt = refreshAt;
@@ -52,10 +51,14 @@ export class ZcodeProjectTokenResolver {
     return pending;
   }
 
-  private async issue(business: string): Promise<{ token: string; refreshAt: number }> {
-    const get = async (url: string) => {
+  private async issue(
+    business: string,
+    family: Identity["family"]
+  ): Promise<{ token: string; refreshAt: number }> {
+    const origin = family === "zai" ? "https://api.z.ai" : "https://bigmodel.cn";
+    const get = async (url: string, keyList = false) => {
       const response = await this.request(url, {
-        headers: { authorization: business },
+        headers: { authorization: keyList && family === "zai" ? `Bearer ${business}` : business },
         redirect: "error",
         signal: AbortSignal.timeout(15000),
       });
@@ -81,7 +84,7 @@ export class ZcodeProjectTokenResolver {
     if (!org || !project || !str(project.projectId))
       throw new Error("ZCode personal project unavailable");
     const url = `${origin}/api/biz/v1/organization/${encodeURIComponent(str(org.organizationId))}/projects/${encodeURIComponent(str(project.projectId))}/api_keys`;
-    const keys = await get(url);
+    const keys = await get(url, true);
     if (!Array.isArray(keys)) throw new Error("ZCode project key list invalid");
     const matches = keys.map(obj).filter((key) => key.name === "zcode-api-key");
     if (matches.length !== 1 || !str(matches[0].apiKey))

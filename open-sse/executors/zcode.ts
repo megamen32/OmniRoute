@@ -497,23 +497,22 @@ export class ZcodeExecutor extends BaseExecutor {
     }
     if (input.credentials.accessToken && input.credentials.connectionId !== "noauth") {
       if (this.options.provider === "zcode-individual") {
-        if (
-          input.credentials.providerSpecificData?.family !== "bigmodel" ||
-          !input.credentials.connectionId
-        )
+        const family = input.credentials.providerSpecificData?.family;
+        if ((family !== "bigmodel" && family !== "zai") || !input.credentials.connectionId)
           return errorResponse(
             401,
             "Individual authorization is unavailable for the selected region"
           );
         try {
           const apiKey = await projectTokens.resolve({
-            family: "bigmodel",
+            family,
             connectionId: input.credentials.connectionId,
             accessToken: input.credentials.accessToken,
           });
           return executeZcodeGateway({ ...input, model: resolution.model }, request, {
             apiKey,
             projectSigned: true,
+            projectFamily: family,
           });
         } catch {
           return errorResponse(401, "Individual project authorization is unavailable");

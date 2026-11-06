@@ -202,7 +202,8 @@ export async function fetchSignedZcodeProject(
   body: unknown,
   session: string,
   request: typeof fetch = fetch,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  family: "bigmodel" | "zai" = "bigmodel"
 ): Promise<Response> {
   const parts = token.split(".");
   let id: string;
@@ -231,7 +232,8 @@ export async function fetchSignedZcodeProject(
     .update(["get_sign_key", id, ts, nonce].join("\n"))
     .digest("base64");
   handshakeKey.fill(0);
-  const handshake = await request("https://open.bigmodel.cn/api/paas/c1f3a7e2/v2/client", {
+  const origin = family === "zai" ? "https://api.z.ai" : "https://open.bigmodel.cn";
+  const handshake = await request(`${origin}/api/paas/c1f3a7e2/v2/client`, {
     method: "POST",
     redirect: "error",
     signal,
@@ -269,14 +271,14 @@ export async function fetchSignedZcodeProject(
     Buffer.from([id, requestTs, version, session, requestNonce].join("\n")),
     privateKey
   ).toString("base64");
-  return request("https://open.bigmodel.cn/api/anthropic/v1/messages", {
+  return request(`${origin}/api/anthropic/v1/messages`, {
     method: "POST",
     redirect: "error",
     signal,
     headers: {
       "content-type": "application/json",
       "anthropic-version": "2023-06-01",
-      accept: "text/event-stream",
+      accept: (body as { stream?: boolean }).stream === true ? "text/event-stream" : "application/json",
       "x-api-key": token,
       "x-session-id": session,
       "x-client-ts": requestTs,
