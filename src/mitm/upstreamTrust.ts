@@ -33,15 +33,6 @@ export function configureUpstreamCa(pemPath?: string): void {
 
   const ca = readFileSync(pemPath, "utf8");
   const require = createRequire(import.meta.url);
-  const { Agent, ProxyAgent, setGlobalDispatcher } = require("undici") as typeof import("undici");
-  // When a local egress proxy is configured, route every undici request
-  // through it instead of replacing the trust store with only the mimic CA:
-  // the proxy's CONNECT tunnel keeps the origin TLS verification on the
-  // default store (plus NODE_EXTRA_CA_CERTS), so other providers keep working.
-  const proxyUri = process.env.ZCODE_EGRESS_PROXY?.trim();
-  if (proxyUri) {
-    setGlobalDispatcher(new ProxyAgent({ uri: proxyUri }));
-    return;
-  }
+  const { Agent, setGlobalDispatcher } = require("undici") as typeof import("undici");
   setGlobalDispatcher(new Agent({ connect: { ca } }));
 }
