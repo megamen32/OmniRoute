@@ -37,6 +37,14 @@ export const USAGE_FETCHER_PROVIDERS = [
   "glm-cn",
   "zai",
   "glmt",
+  // ZCode OAuth accounts expose separate Start and Individual quota groups.
+  // Keep every tariff/region alias registered so generic quota preflight can
+  // skip an exhausted account before native-host dispatch.
+  "zcode",
+  "zcode-start",
+  "zcode-individual",
+  "zcode-cn-start",
+  "zcode-cn-individual",
   "opencode-go",
   "ollama-cloud",
   "minimax",

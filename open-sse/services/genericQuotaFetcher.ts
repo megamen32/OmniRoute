@@ -267,12 +267,33 @@ function quotaUsageRecord(
   return hasOllamaPurchasedCredits(record, provider) ? null : record;
 }
 
+function zcodeQuotaGroupForProvider(
+  usageRecord: Record<string, unknown>,
+  provider?: string | null
+): Record<string, unknown> | null {
+  if (!provider || !provider.toLowerCase().startsWith("zcode")) return null;
+  const groups = Array.isArray(usageRecord.quotaGroups) ? usageRecord.quotaGroups : [];
+  const plan = provider.toLowerCase().endsWith("individual") ? "individual" : "start";
+  const group = groups.find((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const candidate = entry as Record<string, unknown>;
+    return candidate.plan === plan && candidate.status === "available";
+  });
+  if (!group || typeof group !== "object") return null;
+  const quotas = (group as Record<string, unknown>).quotas;
+  return quotas && typeof quotas === "object" && !Array.isArray(quotas)
+    ? { ...usageRecord, quotas }
+    : null;
+}
+
 export function convertUsageToQuotaInfo(
   usage: unknown,
   context: UsageToQuotaContext = {}
 ): QuotaInfo | null {
-  const usageRecord = quotaUsageRecord(usage, context.provider);
-  if (!usageRecord) return null;
+  const rawUsageRecord = quotaUsageRecord(usage, context.provider);
+  if (!rawUsageRecord) return null;
+  const usageRecord =
+    zcodeQuotaGroupForProvider(rawUsageRecord, context.provider) || rawUsageRecord;
   if (
     typeof usageRecord.message === "string" &&
     (!usageRecord.quotas || typeof usageRecord.quotas !== "object")
