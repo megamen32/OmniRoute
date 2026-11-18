@@ -50,6 +50,11 @@ const QUOTA_PATTERNS: ReadonlyArray<RegExp> = [
   /hard.?limit/i,
   /plan.*limit/i,
 
+  // ZCode native hosts collapse an exhausted entitlement and a transient
+  // throttle into this stable message. The quota wording is the durable
+  // signal, so park the account until its quota window is refreshed.
+  /zcode\s+(?:start\s+)?tariff\s+quota/i,
+
   // Antigravity / Cloud Code quota exhaustion ("Individual quota reached.
   // Contact your administrator to enable overages. Resets in 164h27m24s.").
   // None of the patterns above match it, so the 429 was misclassified as a

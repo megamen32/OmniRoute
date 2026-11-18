@@ -2153,6 +2153,25 @@ export function checkFallbackError(
       };
     }
 
+    // ZCode native hosts surface an exhausted Start/Individual entitlement as
+    // this stable 429 message. Keep the account parked for the quota window so
+    // combo retries do not spend a full native-host timeout on every request.
+    if (
+      status === HTTP_STATUS.RATE_LIMITED &&
+      provider &&
+      ["zcode", "zcode-start", "zcode-individual", "zcode-cn-start", "zcode-cn-individual"].includes(
+        resolveProviderId(provider)
+      ) &&
+      /zcode\s+(?:start\s+)?tariff\s+quota/i.test(errorStr)
+    ) {
+      return {
+        shouldFallback: true,
+        cooldownMs: Math.max(COOLDOWN_MS.paymentRequired ?? 0, 3600 * 1000),
+        reason: RateLimitReason.QUOTA_EXHAUSTED,
+        creditsExhausted: true,
+      };
+    }
+
     // Gemini-specific check — MUST run before isCreditsExhausted/
     // isDailyQuotaExhausted/the generic text classifier below: Gemini's free-
     // tier 429 boilerplate literally says "You exceeded your current quota,
