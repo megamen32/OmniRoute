@@ -2162,7 +2162,9 @@ export function checkFallbackError(
       ["zcode", "zcode-start", "zcode-individual", "zcode-cn-start", "zcode-cn-individual"].includes(
         resolveProviderId(provider)
       ) &&
-      /zcode\s+(?:start\s+)?tariff\s+quota/i.test(errorStr)
+      /zcode\s+(?:(?:start|individual)\s+)?(?:tariff\s+)?quota\s+(?:is\s+exhausted|or\s+rate\s+limit)/i.test(
+        errorStr
+      )
     ) {
       return {
         shouldFallback: true,

@@ -43,9 +43,13 @@ test("ZCode Individual quota groups keep a healthy account eligible", () => {
 });
 
 test("ZCode tariff quota errors become durable quota exhaustion", () => {
-  const message = "ZCode tariff quota or rate limit reached";
-  assert.equal(looksLikeQuotaExhausted(message), true);
-  const decision = checkFallbackError(429, message, 0, "glm-5.3-flash", "zcode-start");
-  assert.equal(decision.reason, "quota_exhausted");
-  assert.equal(decision.cooldownMs >= 60 * 60 * 1000, true);
+  for (const message of [
+    "ZCode tariff quota or rate limit reached",
+    "ZCode Start quota is exhausted or unavailable for this account; trying another account.",
+  ]) {
+    assert.equal(looksLikeQuotaExhausted(message), true);
+    const decision = checkFallbackError(429, message, 0, "glm-5.3-flash", "zcode-start");
+    assert.equal(decision.reason, "quota_exhausted");
+    assert.equal(decision.cooldownMs >= 60 * 60 * 1000, true);
+  }
 });
