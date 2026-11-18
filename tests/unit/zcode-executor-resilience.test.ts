@@ -52,6 +52,7 @@ async function runTurn(
   opts: {
     phase?: string;
     providerId?: string;
+    provider?: string;
     onCall?: (method: string) => void;
     signal?: AbortSignal;
   } = {}
@@ -59,6 +60,7 @@ async function runTurn(
   const { ZcodeExecutor } = await import("../../open-sse/executors/zcode.ts");
   const executor = new ZcodeExecutor({
     clientFactory: stubClient({ error, ...opts }),
+    ...(opts.provider ? { provider: opts.provider } : {}),
     ...(opts.providerId ? { providerId: opts.providerId } : {}),
   });
   const result = await executor.execute({
@@ -97,6 +99,24 @@ test("ZCode native weekly/monthly quota refusal becomes a typed 429", async () =
   assert.equal(body.notSubmitted, undefined);
   assert.equal(body.error.notSubmitted, undefined);
   assert.equal(body.admission, undefined);
+});
+
+test("ZCode Start provider-not-ready is shown as exhausted account quota", async () => {
+  const { response, body } = await runTurn(
+    Object.assign(new Error("provider is not ready"), {
+      code: "ZCODE_AGENT_PROVIDER_NOT_READY",
+    }),
+    {
+      phase: "createSession",
+      provider: "zcode-start",
+      providerId: "account:zai-start-plan",
+    }
+  );
+  assert.equal(response.status, 429);
+  assert.equal(body.error.type, "rate_limit_error");
+  assert.equal(body.error.code, "insufficient_quota");
+  assert.equal(body.error.reason, "quota_exhausted");
+  assert.match(body.error.message, /ZCode Start quota/i);
 });
 
 test("ZCode UNKNOWN_ERROR envelope retains the exact native quota", async () => {

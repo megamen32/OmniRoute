@@ -61,6 +61,9 @@ const ZCODE_REQUEST_CANCELLED_MESSAGE = "Model request was cancelled.";
  * in REQUEST_SCOPED_UPSTREAM_ERROR_CODES (comboPredicates.ts).
  */
 const UPSTREAM_REQUEST_CANCELLED_CODE = "upstream_request_cancelled";
+const ZCODE_AGENT_PROVIDER_NOT_READY_CODE = "ZCODE_AGENT_PROVIDER_NOT_READY";
+const ZCODE_START_QUOTA_UNAVAILABLE_MESSAGE =
+  "ZCode Start quota is exhausted or unavailable for this account; trying another account.";
 type JsonRecord = Record<string, unknown>;
 type ZcodeCommand = { command: string; args: string[] };
 type ZcodeModelResolution = { ok: true; model: string } | { ok: false; error: string };
@@ -526,6 +529,29 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isZcodeStartProvider(provider?: string): boolean {
+  return (
+    provider === "zcode-start" ||
+    provider === ZCODE_START_PLAN_PROVIDER_ID ||
+    provider === "account:bigmodel-start-plan"
+  );
+}
+
+function isZcodeProviderNotReady(error: unknown): boolean {
+  const nativeError = asRecord(error);
+  return [nativeError, asRecord(nativeError.data), asRecord(nativeError.cause)].some(
+    (detail) => detail.code === ZCODE_AGENT_PROVIDER_NOT_READY_CODE
+  );
+}
+
+function zcodeStartQuotaError(): Response {
+  return errorResponse(429, ZCODE_START_QUOTA_UNAVAILABLE_MESSAGE, {
+    type: "rate_limit_error",
+    code: "insufficient_quota",
+    reason: "quota_exhausted",
+  });
+}
+
 /**
  * Whether a native failure is the ZCode server's attempt-level cancellation.
  *
@@ -849,6 +875,8 @@ export class ZcodeExecutor extends BaseExecutor {
             code: UPSTREAM_REQUEST_CANCELLED_CODE,
           });
         const quotaCode = nativeError.providerCode ?? nativeError.code;
+        if (isZcodeStartProvider(this.options.provider) && isZcodeProviderNotReady(error))
+          return zcodeStartQuotaError();
         if (modelRequestStarted && (quotaCode === 1310 || quotaCode === "1310"))
           return errorResponse(429, message, {
             type: "rate_limit_error",
@@ -1002,6 +1030,8 @@ export class ZcodeExecutor extends BaseExecutor {
           reason: "quota_exhausted",
         });
       }
+      if (isZcodeStartProvider(this.options.providerId) && isZcodeProviderNotReady(error))
+        return zcodeStartQuotaError();
       if (isZcodeRequestCancelled(error)) {
         // The ZCode server cancelled THIS attempt (the request itself was fine;
         // other ZCode requests keep succeeding in parallel). It says nothing
