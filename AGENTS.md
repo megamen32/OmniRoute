@@ -36,6 +36,17 @@ server-100 over SSH for infrastructure instructions; server-44 must not have a
 permanent ServerAdministration checkout. Transfer the required OmniRoute source or
 build context to server-44 as needed, preserving other work and secrets.
 
+### Bounded build jobs
+
+Every remote build or release job must run under an explicit wall-clock timeout. Use
+60 minutes by default unless a measured build requires a longer bound. Before starting,
+record the host, source SHA, command, PID or process group, log path, and start time in
+a durable receipt. Poll the same job receipt or job endpoint at bounded intervals. A
+live process with no log progress past its deadline is a failed build. Before retrying,
+terminate only the recorded process group and preserve its log and receipt. A successful
+build remains a candidate until its artifact digest, installed revision, and real
+consumer readback are verified.
+
 ### Required green-before-blue rollout
 
 For the release-store installation on server-100, never stop or replace the current
