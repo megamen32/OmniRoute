@@ -31,6 +31,11 @@ test("unknown Individual quota readback does not suppress an explicit tariff tar
   const c = cache(group("individual", "unknown"));
   assert.equal(evalQuota("zcode-individual", c)?.blocked, false);
 });
+
+test("a transient Individual no_plan readback does not suppress the explicit target", () => {
+  const c = cache(group("individual", "no_plan"));
+  assert.equal(evalQuota("zcode-individual", c)?.blocked, false);
+});
 test("quota cutoff, stale or reset observation, and automatic recovery", () => {
   assert.equal(
     evalQuota("zcode-cn-start", cache(group("start", "available", { tokens: token(0) })))?.blocked,

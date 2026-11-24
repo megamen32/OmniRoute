@@ -25,7 +25,10 @@ export function evaluateZcodeTariffQuota(
     reasons: [`zcode:${plan}:${reason}`],
     resetAt,
   });
-  if (fresh && group?.status === "no_plan") return deny("no_plan");
+  // The native usage probe can transiently report no_plan while the same
+  // Individual account still accepts real model requests. Start has a strict
+  // entitlement boundary, while Individual must remain a real-request probe.
+  if (fresh && group?.status === "no_plan" && plan === "start") return deny("no_plan");
   if (!enabled) return null;
   if (!fresh || group?.status !== "available")
     return { blocked: false, reasons: [], resetAt: null };
