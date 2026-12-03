@@ -34,6 +34,20 @@ export function toRecord(value: unknown): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonRecord) : {};
 }
 
+// Image detail on the Chat Completions wire accepts only auto|low|high. codex-rs (the
+// Codex CLI) sends "original" for pasted/viewed images, and Chat providers reject it:
+// MiniMax answers 400 "invalid image detail: original", and the session then stops
+// resuming, because every replay carries the offending image part. Degrade "original"
+// to "high" (codex's own default) and drop unknown values so the provider default
+// applies instead of a schema error.
+export const CHAT_IMAGE_DETAILS = new Set(["auto", "low", "high"]);
+export function normalizeChatImageDetail(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const detail = value.trim().toLowerCase();
+  if (detail === "original") return "high";
+  return CHAT_IMAGE_DETAILS.has(detail) ? detail : undefined;
+}
+
 // The Responses API rejects call_id values longer than 64 characters (9router#396).
 // Clamp deterministically so a function_call and its matching function_call_output keep
 // the same id and stay paired through the orphaned-output filter below.
