@@ -48,8 +48,11 @@ test("#14111 function_call_output images lift into a following multimodal user m
 
   const imageMsg = messages[toolIdx + 1];
   assert.equal(imageMsg.role, "user", "images must ride a following user message");
+  // codex-rs sends detail "original"; the Chat wire accepts only auto|low|high, so
+  // "original" is degraded to "high" (otherwise MiniMax answers 400 and the session
+  // stops resuming).
   assert.deepEqual(imageMsg.content, [
-    { type: "image_url", image_url: { url: IMAGE_A, detail: "original" } },
+    { type: "image_url", image_url: { url: IMAGE_A, detail: "high" } },
   ]);
 });
 

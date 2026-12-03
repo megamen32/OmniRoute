@@ -34,6 +34,7 @@ import {
   toRecord,
   toString,
   normalizeVerbosity,
+  normalizeChatImageDetail,
   normalizeResponsesReasoningEffort,
   shouldRequestClaudeSummarizedThinking,
   unsupportedFeature,
@@ -97,8 +98,9 @@ function toolOutputImagesToChatParts(output: unknown): JsonRecord[] {
     const url = toString(rec.image_url);
     if (!url) continue;
     const part: JsonRecord = { type: "image_url", image_url: { url } };
-    if (rec.detail !== undefined) {
-      (part.image_url as JsonRecord).detail = rec.detail;
+    const detail = normalizeChatImageDetail(rec.detail);
+    if (detail !== undefined) {
+      (part.image_url as JsonRecord).detail = detail;
     }
     images.push(part);
   }
@@ -354,8 +356,9 @@ export function openaiResponsesToOpenAIRequest(
                 type: "image_url",
                 image_url: { url: toString(contentItem.image_url) },
               };
-              if (contentItem.detail !== undefined) {
-                (imgResult.image_url as JsonRecord).detail = contentItem.detail;
+              const detail = normalizeChatImageDetail(contentItem.detail);
+              if (detail !== undefined) {
+                (imgResult.image_url as JsonRecord).detail = detail;
               }
               return imgResult;
             }
