@@ -1,0 +1,1 @@
+- **fix(sse):** Codex image parts carrying `detail: "original"` are degraded to `"high"` (and unknown details dropped) on the Chat Completions wire, so a session that replays an image no longer fails with `400 invalid image detail: original` (MiniMax) and stops resuming.
