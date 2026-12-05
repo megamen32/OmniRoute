@@ -20,6 +20,7 @@ type NativeAccount = {
   idToken: string;
   plan: NativePlanKind;
 };
+const ZCODE_CODING_PLAN_MODELS = ["GLM-5.4", "GLM-5.3", "GLM-5.3-Flash"] as const;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export function nativeAccountFromCredentials(
   credentials: ProviderCredentials,
@@ -49,6 +50,71 @@ async function privateWrite(path: string, value: unknown): Promise<void> {
   const temporary = `${path}.${randomBytes(8).toString("hex")}.tmp`;
   await writeFile(temporary, JSON.stringify(value), { mode: 0o600, flag: "wx" });
   await rename(temporary, path);
+}
+
+async function ensureCodingPlanModelOrder(configPath: string, providerId: string): Promise<void> {
+  let current: Record<string, unknown> = {};
+  try {
+    current = JSON.parse(await readFile(configPath, "utf8")) as Record<string, unknown>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  const config = ((current.config as Record<string, unknown> | undefined) ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const providerConfigRules =
+    (config.providerConfigRules as Record<string, unknown> | undefined) ?? {};
+  const providerRules = Array.isArray(providerConfigRules.providerRules)
+    ? [...providerConfigRules.providerRules]
+    : [];
+  const existingIndex = providerRules.findIndex(
+    (rule) =>
+      rule &&
+      typeof rule === "object" &&
+      !Array.isArray(rule) &&
+      (rule as Record<string, unknown>).providerId === providerId
+  );
+  const existingRule =
+    existingIndex >= 0 &&
+    providerRules[existingIndex] &&
+    typeof providerRules[existingIndex] === "object"
+      ? (providerRules[existingIndex] as Record<string, unknown>)
+      : {};
+  const existingConfig =
+    existingRule.config &&
+    typeof existingRule.config === "object" &&
+    !Array.isArray(existingRule.config)
+      ? (existingRule.config as Record<string, unknown>)
+      : {};
+  const existingOrder = Array.isArray(existingConfig.modelOrder)
+    ? existingConfig.modelOrder.filter((model): model is string => typeof model === "string")
+    : [];
+  const modelOrder = [...new Set([...ZCODE_CODING_PLAN_MODELS, ...existingOrder])];
+  const nextRule = {
+    ...existingRule,
+    providerId,
+    config: {
+      ...existingConfig,
+      personalModelIds: existingConfig.personalModelIds ?? [],
+      modelOrder,
+    },
+  };
+  if (existingIndex >= 0) providerRules[existingIndex] = nextRule;
+  else providerRules.push(nextRule);
+  const next = {
+    ...current,
+    schemaVersion: current.schemaVersion ?? 1,
+    config: {
+      ...config,
+      providerConfigRules: { ...providerConfigRules, providerRules },
+      modelConfigRules: config.modelConfigRules ?? {
+        providerModelRules: [],
+        manualProviderModelRules: [],
+      },
+    },
+  };
+  if (JSON.stringify(current) !== JSON.stringify(next)) await privateWrite(configPath, next);
 }
 function encrypt(value: string, secret: string): string {
   const iv = randomBytes(12);
@@ -140,6 +206,10 @@ export async function prepareNativeAccountState(root: string, account: NativeAcc
       plan: account.plan,
     });
   }
+  await ensureCodingPlanModelOrder(
+    join(config, "provider_config.json"),
+    account.plan === "start-plan" ? "account:zai-start-plan" : "account:zai-individual-coding-plan"
+  );
   return { directory, serverRoot: join(directory, ".zcode", "server"), secret, fingerprint };
 }
 

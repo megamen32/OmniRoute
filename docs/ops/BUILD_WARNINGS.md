@@ -13,6 +13,15 @@ tell known build-time noise from a real regression.
 
 If a message you see is not listed here, treat it as new and investigate it.
 
+## ZCode native runtime selection
+
+The build entry point runs `scripts/build/resolve-zcode-runtime.mjs` before starting
+Next.js. It reads the active release from `~/.zcode/server/current.json`, falls back to
+the newest complete release, and ignores stale literal values such as
+`ZCODE_NATIVE_RUNTIME=undefined`. A configured non-empty runtime path is checked for
+`node`, `server-core.js`, and `zcode.cjs` and fails with the missing-file path when it
+is incomplete.
+
 ## Webpack "Critical dependency" for `open-sse/executors/codex.ts`
 
 ```

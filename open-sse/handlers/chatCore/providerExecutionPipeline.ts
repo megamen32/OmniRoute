@@ -341,7 +341,7 @@ function assertLease(
 }
 
 function maxAttemptsFor(provider: string): number {
-  return provider === "codex" ? 3 : 1;
+  return provider === "codex" || provider.startsWith("zcode") || provider.startsWith("zc-") ? 2 : 1;
 }
 
 /**
@@ -492,6 +492,32 @@ export async function runProviderExecutionPipeline(
         if (nextCreds && !nextCreds.allRateLimited && nextCreds.connectionId) {
           connection.replaceCredentials(nextCreds as Record<string, unknown>);
           antigravityByopRotationPending = true;
+          continue;
+        }
+      }
+    }
+
+    if (
+      canRotateAccount &&
+      (target.provider.startsWith("zcode") || target.provider.startsWith("zc-")) &&
+      status === 400 &&
+      attempts < maxAttempts - 1
+    ) {
+      const body = await attempt.response
+        .clone()
+        .text()
+        .catch(() => "");
+      if (/not supported or not enabled in the native provider registry/i.test(body)) {
+        const failedId = currentConnectionId(connection);
+        if (failedId && !excludedIds.includes(failedId)) excludedIds.push(failedId);
+        const nextCreds = await connection
+          .getProviderCredentials(target.provider, null, allowedConnections, wire.currentModel, {
+            excludeConnectionIds: [...excludedIds],
+          })
+          .catch(() => null);
+        if (nextCreds && !nextCreds.allRateLimited && nextCreds.connectionId) {
+          connection.replaceCredentials(nextCreds as Record<string, unknown>);
+          attempts += 1;
           continue;
         }
       }

@@ -20,6 +20,7 @@ import {
   stubDashboardPages,
   restoreDashboardPages,
 } from "./backendOnlyPages.mjs";
+import { resolveZcodeBuildEnv } from "./resolve-zcode-runtime.mjs";
 
 export { shouldBuildStandalone } from "./backendOnlyPages.mjs";
 
@@ -136,7 +137,7 @@ export function getLowMemoryBuildWarning(
 function runNextBuild() {
   return new Promise((resolve) => {
     const nextBin = path.join(projectRoot, "node_modules", "next", "dist", "bin", "next");
-    const buildEnv = resolveNextBuildEnv(process.env);
+    const buildEnv = resolveZcodeBuildEnv(resolveNextBuildEnv(process.env));
     const memoryBytes = getEffectiveBuildMemoryBytes();
     const bundlerFlag = resolveNextBuildBundlerFlag(process.env, memoryBytes);
     const memoryWarning = getLowMemoryBuildWarning(process.env, memoryBytes);

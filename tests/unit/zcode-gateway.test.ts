@@ -199,6 +199,13 @@ test("native request maps model, budget and reasoning effort", () => {
   });
 });
 
+test("native request maps GLM-5.4 to the ZCode Coding Plan model", () => {
+  const requestInput = { ...input, model: "glm-5.4" };
+  const { metadata, ...mapped } = nativeZcodeBody(requestInput, native);
+  assert.ok(metadata && typeof metadata === "object");
+  assert.equal(mapped.model, "GLM-5.4");
+});
+
 test("native request defaults omitted effort to low and preserves explicit levels", () => {
   for (const effort of ["low", "high", "max"]) {
     const requestBody = effort === "low" ? body : { ...body, output_config: { effort } },

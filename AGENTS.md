@@ -28,6 +28,12 @@ smallest authorized reversible cutover; do not build a new deployment platform a
 a prerequisite for an incident fix. This workflow does not change the production
 host or authorize migration by itself.
 
+`npm run build` and `npm run build:release` resolve the installed ZCode native runtime
+automatically through `scripts/build/resolve-zcode-runtime.mjs`. The resolver uses the
+active `~/.zcode/server/current.json` release, falls back to the newest complete release,
+and repairs stale literal `ZCODE_NATIVE_RUNTIME=undefined` values. Keep an explicitly
+configured runtime complete with `node`, `server-core.js`, and `zcode.cjs`.
+
 All OmniRoute builds, including production, release, Docker, and other build variants,
 MUST run on **server-44**, not server-100, to preserve RAM on server-100. Run the
 build workload on server-44 itself; a shared remote builder that may select another

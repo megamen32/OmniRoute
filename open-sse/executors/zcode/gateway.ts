@@ -124,12 +124,15 @@ export function nativeZcodeBody(
   deviceId?: string
 ): RecordValue {
   const model =
-    input.model.toLowerCase() === "glm-5.3-flash"
-      ? "GLM-5.3-Flash"
-      : input.model.toLowerCase() === "glm-5.3"
-        ? "GLM-5.3"
-        : null;
-  if (!model) throw new Error("Native gateway supports the ZCode individual plan GLM-5.3 models");
+    input.model.toLowerCase() === "glm-5.4"
+      ? "GLM-5.4"
+      : input.model.toLowerCase() === "glm-5.3-flash"
+        ? "GLM-5.3-Flash"
+        : input.model.toLowerCase() === "glm-5.3"
+          ? "GLM-5.3"
+          : null;
+  if (!model)
+    throw new Error("Native gateway supports the ZCode Coding Plan GLM-5.4 and GLM-5.3 models");
   const raw = record(input.body),
     requestedEfforts = [
       normalizeEffort(raw.reasoning_effort),

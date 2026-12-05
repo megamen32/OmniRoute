@@ -8,6 +8,7 @@ test("ZCode account page and both tariff routes expose the GLM catalog", () => {
       `${id} must be selectable after OAuth`
     );
     assert.ok(REGISTRY[id].models?.some((model) => model.id === "glm-5.3"));
+    assert.ok(REGISTRY[id].models?.some((model) => model.id === "glm-5.4"));
   }
   assert.equal(REGISTRY.zcode.alias, "zc");
 });

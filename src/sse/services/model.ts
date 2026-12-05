@@ -800,10 +800,11 @@ export async function getComboForModel(modelStr) {
     if (combo) return combo;
   }
 
+  const mappingModel = baseModelStr || modelStr;
   // 2. NEW — check model-combo mappings table (pattern match)
   try {
     const { resolveComboForModel } = await import("@/lib/db/modelComboMappings");
-    const mapped = await resolveComboForModel(baseModelStr || modelStr);
+    const mapped = await resolveComboForModel(mappingModel);
     if (mapped && (mapped as any).models?.length > 0) {
       return mapped;
     }

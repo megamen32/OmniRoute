@@ -7,7 +7,7 @@
  */
 
 const REQUEST_SHAPE_ERROR_RE =
-  /failed to deserialize the json body|unknown variant `|missing field `|argument not supported|unknown content type|invalid request content|native zcode sessions currently require text messages|zcode coding plan model .* is not supported or not enabled in the native provider registry/i;
+  /failed to deserialize the json body|unknown variant `|missing field `|argument not supported|unknown content type|invalid request content|native zcode sessions currently require text messages/i;
 
 /** xAI reports auth/quota as 401/403/429 — its 400/422 are always about the request body. */
 const REQUEST_SHAPE_ALL_4XX_PROVIDERS = new Set(["xai", "xai-oauth", "xao"]);

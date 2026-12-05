@@ -37,6 +37,17 @@ test("shared GLM catalog includes GLM-5.3-Flash with native vision and effort ti
   }
 });
 
+test("shared GLM catalog exposes the native GLM-5.4 Coding Plan model", () => {
+  const glm54 = GLM_SHARED_MODELS.find((model) => model.id === "glm-5.4");
+  assert.ok(glm54);
+  assert.equal(glm54.contextLength, 1000000);
+  assert.equal(glm54.maxOutputTokens, 131072);
+  assert.equal(glm54.toolCalling, true);
+  assert.equal(glm54.supportsReasoning, true);
+  assert.deepEqual(glm54.supportedThinkingEfforts, ["low", "high", "max"]);
+  assert.equal(glm54.supportsVision, false);
+});
+
 test("zai provider hardcodes GLM-5.3-family models onto the OpenAI Coding Plan endpoint", () => {
   const glm53 = getProviderModel("zai", "glm-5.3");
   const flash = getProviderModel("zai", "glm-5.3-flash");

@@ -54,9 +54,15 @@ test("native account state is encrypted, isolated, preserves refresh, and reject
     const first = await prepareNativeAccountState(root, account);
     assert.equal(first.directory.startsWith(`${root}/`), true);
     const path = join(first.directory, ".zcode/v2/credentials.json");
+    const providerConfigPath = join(first.directory, ".zcode/v2/provider_config.json");
     const stored = await readFile(path, "utf8");
     assert.equal(stored.includes("access-one"), false);
     assert.equal((await stat(path)).mode & 0o777, 0o600);
+    assert.deepEqual(
+      JSON.parse(await readFile(providerConfigPath, "utf8")).config.providerConfigRules
+        .providerRules[0].config.modelOrder,
+      ["GLM-5.4", "GLM-5.3", "GLM-5.3-Flash"]
+    );
     const encrypted = JSON.parse(stored)["oauth:zai:access_token"] as string;
     const [iv, tag, data] = encrypted
       .slice("enc:v1:".length)

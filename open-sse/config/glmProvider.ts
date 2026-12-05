@@ -20,6 +20,18 @@ export const GLM_ANTHROPIC_DEFAULT_BASE_URLS = Object.freeze({
 
 export const GLM_SHARED_MODELS = Object.freeze([
   {
+    // ZCode Coding Plan now exposes GLM-5.4 on both Start and Individual
+    // profiles. Keep the shared catalog aligned with the native provider view.
+    id: "glm-5.4",
+    name: "GLM 5.4",
+    contextLength: 1000000,
+    maxOutputTokens: 131072,
+    toolCalling: true,
+    supportsReasoning: true,
+    supportedThinkingEfforts: ["low", "high", "max"],
+    supportsVision: false,
+  },
+  {
     // GLM-5.3-Flash shares GLM-5.3's OpenAI-compatible Coding Plan surface,
     // including 1M context, 128K max output, native vision input, and
     // low|high|max reasoning_effort with max as the documented default.
