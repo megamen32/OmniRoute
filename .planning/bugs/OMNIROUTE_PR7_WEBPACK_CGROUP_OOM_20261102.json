@@ -1,0 +1,35 @@
+{
+  "blocker": "Confirmed kernel cgroup OOM; corrected isolated Node22/npm10 runner requires preflight >=120 GiB free root and >=32 GiB MemAvailable to guarantee 18 GiB hard cap plus production reserves. 2026-11-02T04:05:37Z measured disk=106284814336 B and RAM=25203269632 B; preflight exited 78, no scope or build started. Need +22564204544 B root free and +9156468736 B RAM available, or independently verified capacity in an already-authorized runner. No cleanup of unrelated data.",
+  "created_at": "2026-11-02T04:03:49+00:00",
+  "details": "Verified resource defect: Next.js 16.4.2 webpack optimized production compilation exceeds scoped RAM and kernel kills Node worker with cgroup OOM. Evidence /var/log/kern.log 2026-11-02 04:02:23, 04:13:28, 04:21:35 MSK (=01:02:23,01:13:28,01:21:35 UTC); anon-rss 12203156/13262676/13255240 KiB respectively. Jobs cold b382e6c99544503dc4e2279eee9cee83, cached bc91c9ed40fcc38f30c1a14eb81bf8ee, backend-only a8179521e5d0aca80419c11db5f32dfb; release artifact absent. Native Node22.22.3 npm10.9.8, dependency checks 32/32 passed. Production running artifact BUILD_SHA a1d8cf6348 unchanged. Fix requires additional bounded cgroup RAM ONLY when production memory/disk reserve preflight passes; capture cgroup memory.events and exact artifact hashes; do not skip tests or claim release.",
+  "events": [
+    {
+      "action": "register",
+      "actor": "omniroute-pr7-build-owner",
+      "at": "2026-11-02T04:03:49+00:00",
+      "changes": {
+        "details": "Verified resource defect: Next.js 16.4.2 webpack optimized production compilation exceeds scoped RAM and kernel kills Node worker with cgroup OOM. Evidence /var/log/kern.log 2026-11-02 04:02:23, 04:13:28, 04:21:35 MSK (=01:02:23,01:13:28,01:21:35 UTC); anon-rss 12203156/13262676/13255240 KiB respectively. Jobs cold b382e6c99544503dc4e2279eee9cee83, cached bc91c9ed40fcc38f30c1a14eb81bf8ee, backend-only a8179521e5d0aca80419c11db5f32dfb; release artifact absent. Native Node22.22.3 npm10.9.8, dependency checks 32/32 passed. Production running artifact BUILD_SHA a1d8cf6348 unchanged. Fix requires additional bounded cgroup RAM ONLY when production memory/disk reserve preflight passes; capture cgroup memory.events and exact artifact hashes; do not skip tests or claim release.",
+        "source": "kernel /var/log/kern.log Nov 2 04:02/04:13/04:21 MSK; GPTAdmin job receipts",
+        "status": "open",
+        "title": "OmniRoute PR7 Next.js Webpack worker killed by cgroup OOM during release build"
+      }
+    },
+    {
+      "action": "update",
+      "actor": "omniroute-pr7-build-owner",
+      "at": "2026-11-02T04:06:01+00:00",
+      "changes": {
+        "blocker": "Confirmed kernel cgroup OOM; corrected isolated Node22/npm10 runner requires preflight >=120 GiB free root and >=32 GiB MemAvailable to guarantee 18 GiB hard cap plus production reserves. 2026-11-02T04:05:37Z measured disk=106284814336 B and RAM=25203269632 B; preflight exited 78, no scope or build started. Need +22564204544 B root free and +9156468736 B RAM available, or independently verified capacity in an already-authorized runner. No cleanup of unrelated data.",
+        "status": "blocked"
+      },
+      "reason": "Definitive kernel OOM and fail-closed capacity preflight"
+    }
+  ],
+  "id": "OMNIROUTE_PR7_WEBPACK_CGROUP_OOM_20261102",
+  "owner": "omniroute-pr7-build-owner",
+  "reporter": "omniroute-pr7-build-owner",
+  "source": "kernel /var/log/kern.log Nov 2 04:02/04:13/04:21 MSK; GPTAdmin job receipts",
+  "status": "blocked",
+  "title": "OmniRoute PR7 Next.js Webpack worker killed by cgroup OOM during release build",
+  "updated_at": "2026-11-02T04:06:01+00:00"
+}

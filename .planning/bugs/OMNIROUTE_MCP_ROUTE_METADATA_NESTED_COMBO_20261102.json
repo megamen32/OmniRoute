@@ -1,0 +1,24 @@
+{
+  "created_at": "2026-11-02T11:16:51+00:00",
+  "details": "2026-11-02 11:15 UTC supported MCP route_request explicitly targeted combo glm-5.3-flash-minimax-m3.1 and returned OK from MiniMax-M3.1-Flash in10034ms. Response routing fields said provider unknown, combo null, fallbacksTriggered0, primary provider. Native persisted config and metrics independently show priority parent executed nested auto/latency child glm-minimax-subscriptions-fastest; child MiniMax target succeeded and both combo lastUsedAt advanced together11:15:48. Do not interpret response fallback0 as proof no fallback. No private prompt/log content or credentials included. Fix metadata attribution to reflect actual combo/provider/fallback execution.",
+  "events": [
+    {
+      "action": "register",
+      "actor": "review_herder_git_ownership",
+      "at": "2026-11-02T11:16:51+00:00",
+      "changes": {
+        "details": "2026-11-02 11:15 UTC supported MCP route_request explicitly targeted combo glm-5.3-flash-minimax-m3.1 and returned OK from MiniMax-M3.1-Flash in10034ms. Response routing fields said provider unknown, combo null, fallbacksTriggered0, primary provider. Native persisted config and metrics independently show priority parent executed nested auto/latency child glm-minimax-subscriptions-fastest; child MiniMax target succeeded and both combo lastUsedAt advanced together11:15:48. Do not interpret response fallback0 as proof no fallback. No private prompt/log content or credentials included. Fix metadata attribution to reflect actual combo/provider/fallback execution.",
+        "source": "GPTAdmin OmniRoute route_request and get_combo_metrics receipts2026-11-02 11:15UTC",
+        "status": "open",
+        "title": "MCP route_request reports unknown provider and null combo for successful nested combo"
+      }
+    }
+  ],
+  "id": "OMNIROUTE_MCP_ROUTE_METADATA_NESTED_COMBO_20261102",
+  "owner": "review_herder_git_ownership",
+  "reporter": "review_herder_git_ownership",
+  "source": "GPTAdmin OmniRoute route_request and get_combo_metrics receipts2026-11-02 11:15UTC",
+  "status": "open",
+  "title": "MCP route_request reports unknown provider and null combo for successful nested combo",
+  "updated_at": "2026-11-02T11:16:51+00:00"
+}

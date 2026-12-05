@@ -1,0 +1,24 @@
+{
+  "created_at": "2026-11-02T10:41:00+00:00",
+  "details": "Observed by authorized browser operator create_parallel_chatgpt_chats on 2026-11-02 10:31 UTC in production version3.8.53, /dashboard/providers/bigmodel Edit Connection. API Key Health > Primary Key renders the complete credential in ordinary UI/accessibility output, despite blank edit-key input. No credential values or screenshots are included in this report. Expected: secret masked by default and excluded from routine accessibility output; any reveal must be explicit and appropriately controlled. Record only; no key rotation or security/config change performed for this defect.",
+  "events": [
+    {
+      "action": "register",
+      "actor": "review_herder_git_ownership via create_parallel_chatgpt_chats observation",
+      "at": "2026-11-02T10:41:00+00:00",
+      "changes": {
+        "details": "Observed by authorized browser operator create_parallel_chatgpt_chats on 2026-11-02 10:31 UTC in production version3.8.53, /dashboard/providers/bigmodel Edit Connection. API Key Health > Primary Key renders the complete credential in ordinary UI/accessibility output, despite blank edit-key input. No credential values or screenshots are included in this report. Expected: secret masked by default and excluded from routine accessibility output; any reveal must be explicit and appropriately controlled. Record only; no key rotation or security/config change performed for this defect.",
+        "source": "Authorized supported OmniRoute UI inspection 2026-11-02 10:31 UTC, coordinator receipt",
+        "status": "open",
+        "title": "Provider Edit Connection API Key Health renders full Primary Key unmasked"
+      }
+    }
+  ],
+  "id": "OMNIROUTE_PROVIDER_EDIT_PRIMARY_KEY_UNMASKED_20261102",
+  "owner": "review_herder_git_ownership via create_parallel_chatgpt_chats observation",
+  "reporter": "review_herder_git_ownership via create_parallel_chatgpt_chats observation",
+  "source": "Authorized supported OmniRoute UI inspection 2026-11-02 10:31 UTC, coordinator receipt",
+  "status": "open",
+  "title": "Provider Edit Connection API Key Health renders full Primary Key unmasked",
+  "updated_at": "2026-11-02T10:41:00+00:00"
+}
