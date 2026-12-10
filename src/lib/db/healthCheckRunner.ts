@@ -97,9 +97,17 @@ export function createDbHealthCoordinator(
 export function resolveDbHealthWorker(): { workerFile: string; execArgv: string[] } {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
   const entryDir = process.argv[1] ? path.dirname(path.resolve(process.argv[1])) : process.cwd();
+  // A release runs from <release>/bin/omniroute.mjs and ships the worker under
+  // <release>/dist/src/lib/db. The bundled runner has no usable module path of
+  // its own (the bundler rewrites import.meta.url to the build directory), so
+  // resolve the worker from the release layout too — otherwise every start
+  // aborts the integrity check with "Database health worker is missing".
+  const releaseRoot = path.resolve(entryDir, "..");
   const candidates = [
     path.join(moduleDir, "healthCheckWorker.js"),
     path.join(entryDir, "src/lib/db/healthCheckWorker.js"),
+    path.join(releaseRoot, "dist/src/lib/db/healthCheckWorker.js"),
+    path.join(releaseRoot, "src/lib/db/healthCheckWorker.js"),
     path.resolve("src/lib/db/healthCheckWorker.js"),
     path.join(moduleDir, "healthCheckWorker.ts"),
     path.resolve("src/lib/db/healthCheckWorker.ts"),
