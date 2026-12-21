@@ -747,20 +747,37 @@ export function isOperatorConfiguredPrimary(
   credentials: unknown
 ): boolean {
   if (!provider?.fallbackOnly || !provider.primaryWhenConfigured) return false;
-  if (!credentials || typeof credentials !== "object") return false;
+  const baseUrl = storedSearchBaseUrl(credentials);
+  return Boolean(baseUrl) && isAdmissibleStoredBaseUrl(provider, baseUrl, credentials);
+}
+
+/** The operator-set base URL stored on a search connection, trimmed, when present. */
+function storedSearchBaseUrl(credentials: unknown): string {
+  if (!credentials || typeof credentials !== "object") return "";
   const psd = (credentials as { providerSpecificData?: unknown }).providerSpecificData;
-  const baseUrl =
-    psd && typeof psd === "object" && typeof (psd as Record<string, unknown>).baseUrl === "string"
-      ? String((psd as Record<string, unknown>).baseUrl).trim()
-      : "";
+  return psd &&
+    typeof psd === "object" &&
+    typeof (psd as Record<string, unknown>).baseUrl === "string"
+    ? String((psd as Record<string, unknown>).baseUrl).trim()
+    : "";
+}
+
+/**
+ * A stored base URL is admissible for automatic selection only when the search handler
+ * accepts it and it does not put a stored token on the wire in cleartext. Ranking must
+ * not widen where a stored token travels: a connection that carries one (sent as
+ * `Authorization: Bearer`) over plain http:// to a non-loopback host is never ranked or
+ * used as a failover, and stays a last resort or an explicit choice. Tokenless http://
+ * (cluster-internal deployments) and loopback http:// never put a secret on the wire.
+ */
+function isAdmissibleStoredBaseUrl(
+  provider: SearchProviderConfig,
+  baseUrl: string,
+  credentials: unknown
+): boolean {
   if (!baseUrl || isUnconfiguredLoopbackSearchProvider({ ...provider, baseUrl })) return false;
   if (!isAcceptedBaseUrl(baseUrl)) return false;
-  // Ranking must not widen where a stored token travels in cleartext: a connection that
-  // carries one (sent as `Authorization: Bearer`) over plain http:// to a non-loopback host
-  // is never ranked or used as a failover, and stays a last resort or an explicit choice.
-  // Tokenless http:// (cluster-internal deployments) and loopback http:// never put a secret
-  // on the wire.
-  const c = credentials as { apiKey?: unknown; accessToken?: unknown };
+  const c = (credentials ?? {}) as { apiKey?: unknown; accessToken?: unknown };
   const hasToken = Boolean(c.apiKey || c.accessToken);
   return !(hasToken && isRemoteCleartextUrl(baseUrl));
 }
@@ -833,11 +850,18 @@ export function admitsAutoCandidate(
   preferredOrder: readonly string[] = []
 ): boolean {
   if (!credentials) return false;
-  return (
-    !provider.fallbackOnly ||
-    isOperatorConfiguredPrimary(provider, credentials) ||
-    preferredOrder.includes(provider.id)
-  );
+  if (!provider.fallbackOnly) return true;
+  if (isOperatorConfiguredPrimary(provider, credentials)) return true;
+  if (!preferredOrder.includes(provider.id)) return false;
+  // Operator preference ranks an already-eligible provider; it never makes an
+  // unconfigured or unsafe self-hosted provider eligible. A listed provider must
+  // still pass isOperatorConfiguredPrimary above, so a tokened SearXNG over remote
+  // plain HTTP (or one on the catalog default) stays out. Fixed-host fallback-only
+  // providers (Keenable, DuckDuckGo, Codex) have no primaryWhenConfigured check and
+  // may be ranked by the order alone, as long as any stored URL is admissible.
+  if (provider.primaryWhenConfigured) return false;
+  const baseUrl = storedSearchBaseUrl(credentials);
+  return !baseUrl || isAdmissibleStoredBaseUrl(provider, baseUrl, credentials);
 }
 
 export function getSearchProvider(providerId: string): SearchProviderConfig | null {

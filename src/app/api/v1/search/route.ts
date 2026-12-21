@@ -415,7 +415,9 @@ async function executeSearchBody(
 
     // Last-resort: guarantee a free no-key fallback (e.g. duckduckgo-free) as the
     // failover so out-of-the-box search still works when no credentialed provider
-    // is configured. Only used when no real alternate was found above.
+    // is configured. Only used when no real alternate was found above. In
+    // preferred mode it joins the preferred chain so an empty result still keeps
+    // the primary outcome instead of replacing it.
     if (!alternateProviderId && !preferredAlternates.length) {
       for (const provider of orderAutoSearchFallbacks(Object.values(SEARCH_PROVIDERS))) {
         if (!provider.fallbackOnly || provider.id === providerConfig.id) continue;
@@ -424,8 +426,12 @@ async function executeSearchBody(
         if (!supportsSearchType(provider, body.search_type)) continue;
         const fallbackCreds = await resolveSearchExecutionCredentials(provider, allowedConnections);
         if (fallbackCreds && !isAllRateLimitedCredentials(fallbackCreds)) {
-          alternateProviderId = provider.id;
-          alternateCredentials = fallbackCreds;
+          if (preferredOrder.length) {
+            preferredAlternates.push({ provider: provider.id, credentials: fallbackCreds });
+          } else {
+            alternateProviderId = provider.id;
+            alternateCredentials = fallbackCreds;
+          }
           break;
         }
       }
@@ -483,6 +489,7 @@ async function executeSearchBody(
           alternateProvider: alternateProviderId,
           alternateCredentials,
           preferredAlternates,
+          preferredMode: preferredOrder.length > 0,
           log,
           connectionId: credentials?.connectionId || undefined,
           apiKeyId: identity.apiKeyId ?? undefined,

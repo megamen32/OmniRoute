@@ -24,7 +24,7 @@ import { randomUUID } from "crypto";
 
 export { resolveSearchBaseUrl, SearchBaseUrlOverrideError } from "./search/baseUrl.ts";
 import { resolveSearchBaseUrl, searchBaseUrlGuard, type SearchUrlGuard } from "./search/baseUrl.ts";
-import type { SearchUsage } from "./search/reportedCost.ts";
+import { recordSearchUsageCost, type SearchUsage } from "./search/reportedCost.ts";
 import {
   getSearchProvider,
   supportsSearchType,
@@ -136,6 +136,8 @@ interface SearchHandlerOptions {
   alternateProvider?: string;
   alternateCredentials?: Record<string, any> | null;
   preferredAlternates?: Array<{ provider: string; credentials: Record<string, unknown> }>;
+  /** True when the operator configured a preferred provider order (auto-select only). */
+  preferredMode?: boolean;
   log?: any;
   /** Connection ID (proxy resolution + call-log attribution) and API key ID (per-key proxy). */
   connectionId?: string;
@@ -1539,6 +1541,7 @@ export async function handleSearch(options: SearchHandlerOptions): Promise<Searc
     alternateProvider,
     alternateCredentials,
     preferredAlternates,
+    preferredMode,
     log,
     connectionId,
     apiKeyId,
@@ -1603,12 +1606,28 @@ export async function handleSearch(options: SearchHandlerOptions): Promise<Searc
     }
   }
 
-  if (preferredAlternates?.length) {
+  // An explicit opt-in keeps preferred-mode semantics (first outcome retained)
+  // even when no alternate was admitted; direct callers that pass alternates
+  // without the flag still take the preferred path.
+  if (preferredMode ?? Boolean(preferredAlternates?.length)) {
     // All candidates have already been admitted and credentialed by the caller.
     const attempted = new Set<string>();
+    const successes: SearchHandlerResult[] = [];
     let firstOutcome: SearchHandlerResult | undefined;
-    for (const candidate of [{ provider: providerId, credentials }, ...preferredAlternates]) {
-      if (Date.now() - startTime >= globalTimeoutMs) break;
+    let resultWithResults: SearchHandlerResult | undefined;
+    let upstreamAttempts = 0;
+    for (const candidate of [
+      { provider: providerId, credentials },
+      ...(preferredAlternates ?? []),
+    ]) {
+      // tryProvider() floors each attempt at MIN_SEARCH_TIMEOUT_MS, so a later
+      // attempt admitted with less budget than that would overrun the shared
+      // deadline. The first attempt always runs (the budget itself has that floor).
+      if (
+        upstreamAttempts > 0 &&
+        globalTimeoutMs - (Date.now() - startTime) < MIN_SEARCH_TIMEOUT_MS
+      )
+        break;
       if (attempted.has(candidate.provider)) continue;
       attempted.add(candidate.provider);
 
@@ -1617,48 +1636,77 @@ export async function handleSearch(options: SearchHandlerOptions): Promise<Searc
       if (!config || config.disabled || !supportsSearchType(config, searchType)) continue;
       const override = clampSearchTimeoutMs(providerTimeoutsMs?.[config.id], 0, 1);
       if (override) config = { ...config, timeoutMs: override };
-      const providerSpecificData = candidate.credentials.providerSpecificData;
-      const baseUrl = resolveSearchBaseUrl(config, {
+      // The caller clamped max_results to the primary's cap; each candidate gets
+      // its own cap so a lower-cap provider never receives a larger value.
+      const candidateParams = {
         ...requestParams,
-        providerSpecificData:
-          providerSpecificData && typeof providerSpecificData === "object"
-            ? (providerSpecificData as Record<string, unknown>)
-            : undefined,
-      });
-      if (isUnconfiguredLoopbackSearchProvider({ ...config, baseUrl })) {
-        firstOutcome ??= { success: false, status: 503, error: "SearXNG needs a configured URL." };
-        continue;
+        maxResults: Math.min(requestParams.maxResults, config.maxMaxResults),
+      };
+      const providerSpecificData = candidate.credentials.providerSpecificData;
+      let result: SearchHandlerResult;
+      try {
+        const baseUrl = resolveSearchBaseUrl(config, {
+          ...candidateParams,
+          providerSpecificData:
+            providerSpecificData && typeof providerSpecificData === "object"
+              ? (providerSpecificData as Record<string, unknown>)
+              : undefined,
+        });
+        if (isUnconfiguredLoopbackSearchProvider({ ...config, baseUrl })) {
+          result = { success: false, status: 503, error: "SearXNG needs a configured URL." };
+        } else {
+          upstreamAttempts += 1;
+          const candidateConnection = candidate.credentials.connectionId;
+          result = await tryProvider(
+            config,
+            candidateParams,
+            candidate.credentials,
+            startTime,
+            log,
+            candidate.provider === providerId
+              ? connectionId
+              : typeof candidateConnection === "string"
+                ? candidateConnection
+                : undefined,
+            apiKeyId,
+            globalTimeoutMs
+          );
+        }
+      } catch (err) {
+        // A refused caller base URL or unusable stored URL fails this attempt; it
+        // must not escape the loop or discard an earlier outcome.
+        result = { success: false, status: 400, error: sanitizeErrorMessage(err) };
       }
-
-      const candidateConnection = candidate.credentials.connectionId;
-      const result = await tryProvider(
-        config,
-        requestParams,
-        candidate.credentials,
-        startTime,
-        log,
-        candidate.provider === providerId
-          ? connectionId
-          : typeof candidateConnection === "string"
-            ? candidateConnection
-            : undefined,
-        apiKeyId,
-        globalTimeoutMs
-      );
       firstOutcome ??= result;
       if (result.success) {
-        if (result.data?.results.length) return result;
+        successes.push(result);
+        if (result.data?.results.length) {
+          resultWithResults = result;
+          break;
+        }
         continue;
       }
       if (!isFailoverStatus(config, result.status)) break;
     }
-    return (
+
+    const returned = resultWithResults ??
       firstOutcome ?? {
         success: false,
         status: 504,
         error: "Search timeout budget exhausted.",
+      };
+    // Entrypoints charge the returned outcome. A successful attempt that is not
+    // returned was still billable and must reach the per-key cost ledger too.
+    try {
+      const costApiKeyId = apiKeyId === "local" ? null : apiKeyId;
+      for (const success of successes) {
+        if (success === returned || !success.data) continue;
+        recordSearchUsageCost(costApiKeyId, success.data.provider, success.data.usage);
       }
-    );
+    } catch (err) {
+      log?.warn?.("SEARCH", `Cost recording failed: ${sanitizeErrorMessage(err)}`);
+    }
+    return returned;
   }
 
   // 4. Try primary provider (skip catalog-default SearXNG localhost:8888,

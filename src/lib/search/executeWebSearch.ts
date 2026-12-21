@@ -270,7 +270,7 @@ export async function executeWebSearch(
   let credentials: Record<string, any> | null = null;
   let alternateProviderId: string | undefined;
   let alternateCredentials: Record<string, any> | null = null;
-  const preferredAlternates: Array<{ provider: string; credentials: Record<string, unknown> }> = [];
+  const preferredAlternates: Array<{ provider: string; credentials: Record<string, any> }> = [];
 
   if (input.provider) {
     credentials = await resolveSearchCredentials(providerConfig.id, allowedConnections);
@@ -407,11 +407,18 @@ export async function executeWebSearch(
       alternateProvider: alternateProviderId,
       alternateCredentials,
       preferredAlternates,
+      preferredMode: preferredOrder.length > 0,
+      // Hosted search only takes the operator's timeout settings when a preferred
+      // order is configured; without an order it keeps its prior timeout behavior.
       timeoutMs:
-        typeof settings?.searchTimeoutMs === "number" ? settings.searchTimeoutMs : undefined,
+        preferredOrder.length && typeof settings?.searchTimeoutMs === "number"
+          ? settings.searchTimeoutMs
+          : undefined,
       providerTimeoutsMs:
-        settings?.searchProviderTimeoutsMs && typeof settings.searchProviderTimeoutsMs === "object"
-          ? settings.searchProviderTimeoutsMs
+        preferredOrder.length &&
+        settings?.searchProviderTimeoutsMs &&
+        typeof settings.searchProviderTimeoutsMs === "object"
+          ? (settings.searchProviderTimeoutsMs as Record<string, number>)
           : undefined,
       log,
       connectionId: credentials?.connectionId || undefined,
