@@ -978,7 +978,7 @@ function sanitizeResponsesMessageContent(content: unknown): JsonRecord[] {
     .filter((part): part is JsonRecord => part !== null);
 }
 
-function extractResponsesOutputText(output: JsonRecord[]): string {
+export function extractResponsesOutputText(output: JsonRecord[]): string {
   const parts: string[] = [];
 
   for (const item of output) {

@@ -232,6 +232,26 @@ test("extractToolCalls supports OpenAI, Anthropic and Gemini shapes", () => {
   assert.deepEqual(extractToolCalls({}, "custom-model"), []);
 });
 
+test("extractToolCalls normalizes non-object function arguments to an empty object", () => {
+  for (const rawArguments of ['"text"', "42", "true", "null", "[]"]) {
+    const calls = extractToolCalls(
+      {
+        object: "response",
+        output: [
+          {
+            type: "function_call",
+            call_id: "call_non_object",
+            name: OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME,
+            arguments: rawArguments,
+          },
+        ],
+      },
+      "openai"
+    );
+    assert.deepEqual(calls[0].arguments, {}, rawArguments);
+  }
+});
+
 test("interceptToolCalls returns outputs, execution errors and missing-skill errors", async () => {
   const results = await interceptToolCalls(
     [
@@ -758,6 +778,9 @@ test("Responses hosted search returns cited snippets while preserving client-own
       const part = message.content[0];
       assert.match(part.text, /Official Wordstat documentation/);
       assert.match(part.text, /Search API reference/);
+      assert.match(response.output_text, /I'll search the documentation\./);
+      assert.match(response.output_text, /Official Wordstat documentation/);
+      assert.match(response.output_text, /Search API reference/);
       assert.doesNotMatch(part.text, /invalid result|http:\/\/\/|javascript:/);
       assert.equal(part.annotations.length, 2);
       for (const annotation of part.annotations) {
@@ -834,6 +857,48 @@ test("Responses search failure and empty results settle as an explicit hosted-to
   }
 });
 
+test("Responses hosted search settles when the provider arguments parse to null", async () => {
+  const mutableBuiltins = builtinSkills as unknown as Record<
+    string,
+    (input: Record<string, unknown>) => Promise<Record<string, unknown>>
+  >;
+  const originalWebSearch = mutableBuiltins.web_search;
+  try {
+    for (const [payload, status, message] of [
+      [{ success: true, results: [] }, "completed", /no usable/],
+      [{ success: false, error: "private provider diagnostic" }, "failed", /Web search failed/],
+    ] as const) {
+      mutableBuiltins.web_search = async () => payload;
+      const response = await handleToolCallExecution(
+        {
+          object: "response",
+          output: [
+            {
+              type: "function_call",
+              call_id: "call_null_arguments",
+              name: OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME,
+              arguments: "null",
+            },
+          ],
+        },
+        "gpt-4o",
+        { ...executionContext, builtinToolNames: ["web_search"] }
+      );
+      const call = response.output.find(
+        (item: Record<string, unknown>) => item.type === "web_search_call"
+      );
+      assert.equal(call.status, status);
+      assert.equal(call.action.query, "");
+      const part = response.output.at(-1).content[0];
+      assert.match(part.text, message);
+      assert.deepEqual(part.annotations, []);
+      assert.doesNotMatch(JSON.stringify(response), /private provider diagnostic/);
+    }
+  } finally {
+    mutableBuiltins.web_search = originalWebSearch;
+  }
+});
+
 test("a client function named like the hosted search is not intercepted without the builtin", async () => {
   const response = {
     object: "response",
@@ -887,4 +952,107 @@ test("a registered custom skill with the fallback name retains custom-function s
     false
   );
   assert.equal(response.output.length, 2);
+});
+
+test("a hosted Responses function_call without identifiers is removed by item reference", async () => {
+  const mutableBuiltins = builtinSkills as unknown as Record<
+    string,
+    (input: Record<string, unknown>) => Promise<Record<string, unknown>>
+  >;
+  const originalWebSearch = mutableBuiltins.web_search;
+  try {
+    mutableBuiltins.web_search = async () => ({
+      success: true,
+      query: "docs",
+      results: [{ title: "Doc", url: "https://example.com/doc", snippet: "Snippet text." }],
+    });
+    const hostedRaw = {
+      type: "function_call",
+      name: OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME,
+      arguments: '{"query":"docs"}',
+    };
+    const clientRaw = {
+      type: "function_call",
+      id: "fc_client",
+      call_id: "call_client",
+      name: "read_file",
+      arguments: "{}",
+    };
+    const response = await handleToolCallExecution(
+      { object: "response", status: "completed", output: [hostedRaw, clientRaw] },
+      "gpt-4o",
+      { ...executionContext, builtinToolNames: ["web_search"] }
+    );
+    assert.equal(
+      response.output.includes(hostedRaw),
+      false,
+      "raw hosted item removed by reference"
+    );
+    assert.equal(response.output.includes(clientRaw), true, "client function is preserved");
+    const call = response.output.find(
+      (item: Record<string, unknown>) => item.type === "web_search_call"
+    );
+    assert.equal(call.status, "completed");
+    assert.equal(call.action.query, "docs");
+    const part = response.output.at(-1).content[0];
+    assert.match(part.text, /Snippet text/);
+    assert.equal(response.output_text, part.text);
+  } finally {
+    mutableBuiltins.web_search = originalWebSearch;
+  }
+});
+
+test("hosted search source title and snippet are single-line and length-capped", async () => {
+  const mutableBuiltins = builtinSkills as unknown as Record<
+    string,
+    (input: Record<string, unknown>) => Promise<Record<string, unknown>>
+  >;
+  const originalWebSearch = mutableBuiltins.web_search;
+  try {
+    mutableBuiltins.web_search = async () => ({
+      success: true,
+      query: "docs",
+      results: [
+        {
+          title: `Multi\nline ${"T".repeat(260)}`,
+          url: "https://example.com/long",
+          snippet: `Snippet\r\nwith ${"S".repeat(620)}`,
+        },
+      ],
+    });
+    const response = await handleToolCallExecution(
+      {
+        object: "response",
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            call_id: "call_long",
+            name: OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME,
+            arguments: '{"query":"docs"}',
+          },
+        ],
+      },
+      "gpt-4o",
+      { ...executionContext, builtinToolNames: ["web_search"] }
+    );
+    const call = response.output.find(
+      (item: Record<string, unknown>) => item.type === "web_search_call"
+    );
+    const source = call.action.sources[0];
+    assert.equal(source.title.includes("\n"), false);
+    assert.equal(source.title.startsWith("Multi line "), true);
+    assert.equal(source.title.length, 200);
+    assert.equal(source.caption.includes("\n"), false);
+    assert.equal(source.caption.startsWith("Snippet with "), true);
+    assert.equal(source.caption.length, 500);
+    const part = response.output.at(-1).content[0];
+    assert.equal(part.text.split("\n").length, 5, "one result occupies one title and caption line");
+    assert.equal(
+      part.text.slice(part.annotations[0].start_index, part.annotations[0].end_index),
+      source.url
+    );
+  } finally {
+    mutableBuiltins.web_search = originalWebSearch;
+  }
 });

@@ -432,3 +432,40 @@ test("Responses SSE replays annotations as indexed events before the final text 
   assert.deepEqual(events.at(-1)?.data.response, body);
   assert.deepEqual(body, before, "replaying does not mutate the final object");
 });
+
+test("a response without annotations keeps the event sequence and opens the part empty", async () => {
+  const body = {
+    ...responsesObject(),
+    output: [
+      {
+        type: "message",
+        id: "msg_plain",
+        status: "completed",
+        role: "assistant",
+        content: [{ type: "output_text", text: "pong", annotations: [] }],
+      },
+    ],
+  };
+  const events = parseEvents(await wrapChatCompletionJsonAsResponsesSse(body).text());
+  assert.deepEqual(
+    events.map((event) => event.event),
+    [
+      "response.created",
+      "response.in_progress",
+      "response.output_item.added",
+      "response.content_part.added",
+      "response.output_text.delta",
+      "response.output_text.done",
+      "response.content_part.done",
+      "response.output_item.done",
+      "response.completed",
+    ]
+  );
+  const addedPart = events.find((event) => event.event === "response.content_part.added");
+  assert.deepEqual(addedPart?.data.part.annotations, []);
+  assert.equal(addedPart?.data.part.text, "");
+  assert.equal(
+    events.some((event) => event.event === "response.output_text.annotation.added"),
+    false
+  );
+});

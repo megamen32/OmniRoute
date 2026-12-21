@@ -11,6 +11,7 @@ import {
   type ClaudeWebSearchResult,
 } from "@omniroute/open-sse/translator/helpers/claudeServerWebSearch.ts";
 import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/errorSanitization.ts";
+import { extractResponsesOutputText } from "@omniroute/open-sse/handlers/responseSanitizer.ts";
 import { runWithServerToolFence } from "./toolExecutionFence";
 import type { ExecutedToolResult, ToolCall, ExecutionContext } from "./toolLoopTypes";
 import { logger } from "../../../open-sse/utils/logger.ts";
@@ -208,7 +209,37 @@ export async function interceptToolCalls(
   return results;
 }
 
-export function extractToolCalls(response: any, modelIdOrSourceFormat: string): ToolCall[] {
+interface ExtractedToolCallEntry {
+  call: ToolCall;
+  /** Raw Responses output item this call came from, kept for identity-based removal. */
+  rawItem?: Record<string, unknown>;
+}
+
+function toOpenAiToolCall(tc: any): ToolCall {
+  return {
+    id: tc.call_id || tc.id || `call_${Date.now()}`,
+    name: tc.function?.name || tc.name || "",
+    arguments: parseArguments(tc.function?.arguments || tc.arguments || "{}"),
+  };
+}
+
+function responsesToolCallEntries(response: any): ExtractedToolCallEntry[] {
+  const responsesOutput = getResponsesOutputContainer(response);
+  if (!responsesOutput) return [];
+  const entries: ExtractedToolCallEntry[] = [];
+  for (const item of responsesOutput.output) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (record.type !== "function_call") continue;
+    entries.push({ call: toOpenAiToolCall(record), rawItem: record });
+  }
+  return entries;
+}
+
+function extractToolCallEntries(
+  response: any,
+  modelIdOrSourceFormat: string
+): ExtractedToolCallEntry[] {
   // Accept either a sourceFormat ("openai" | "claude") or a model ID string.
   // Map known sourceFormat values; fall back to detectProvider for model IDs.
   const format =
@@ -225,45 +256,34 @@ export function extractToolCalls(response: any, modelIdOrSourceFormat: string): 
   switch (provider) {
     case "openai": {
       const rootToolCalls = Array.isArray(response?.tool_calls) ? response.tool_calls : [];
+      if (rootToolCalls.length > 0) {
+        return rootToolCalls.map((tc: any) => ({ call: toOpenAiToolCall(tc) }));
+      }
       const choiceToolCalls = Array.isArray(response?.choices)
         ? response.choices.flatMap((choice: any) =>
             Array.isArray(choice?.message?.tool_calls) ? choice.message.tool_calls : []
           )
         : [];
-      const responsesOutput = getResponsesOutputContainer(response);
-      const responsesToolCalls = responsesOutput
-        ? responsesOutput.output
-            .map((item: unknown) => (item && typeof item === "object" ? (item as any) : null))
-            .filter((item: any) => item?.type === "function_call")
-        : [];
-      const toolCalls =
-        rootToolCalls.length > 0
-          ? rootToolCalls
-          : choiceToolCalls.length > 0
-            ? choiceToolCalls
-            : responsesToolCalls;
-
-      return toolCalls.map((tc: any) => ({
-        id: tc.call_id || tc.id || `call_${Date.now()}`,
-        name: tc.function?.name || tc.name || "",
-        arguments: parseArguments(tc.function?.arguments || tc.arguments || "{}"),
-      }));
+      if (choiceToolCalls.length > 0) {
+        return choiceToolCalls.map((tc: any) => ({ call: toOpenAiToolCall(tc) }));
+      }
+      return responsesToolCallEntries(response);
     }
 
     case "anthropic":
       return (response.content || [])
         .filter((c: any) => c.type === "tool_use")
         .map((tc: any) => ({
-          id: tc.id,
-          name: tc.name,
-          arguments: tc.input || {},
+          call: { id: tc.id, name: tc.name, arguments: tc.input || {} },
         }));
 
     case "google":
       return (response.functionCalls || []).map((fc: any) => ({
-        id: `call_${Date.now()}_${Math.random().toString(36).slice(2)}`,
-        name: fc.name,
-        arguments: fc.args || {},
+        call: {
+          id: `call_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+          name: fc.name,
+          arguments: fc.args || {},
+        },
       }));
 
     default:
@@ -271,13 +291,20 @@ export function extractToolCalls(response: any, modelIdOrSourceFormat: string): 
   }
 }
 
-function parseArguments(args: string | Record<string, unknown>): Record<string, unknown> {
-  if (typeof args === "object") {
-    return args;
-  }
+export function extractToolCalls(response: any, modelIdOrSourceFormat: string): ToolCall[] {
+  return extractToolCallEntries(response, modelIdOrSourceFormat).map((entry) => entry.call);
+}
 
+function parseArguments(args: unknown): Record<string, unknown> {
+  if (args && typeof args === "object" && !Array.isArray(args)) {
+    return args as Record<string, unknown>;
+  }
+  if (typeof args !== "string") return {};
   try {
-    return JSON.parse(args);
+    const parsed: unknown = JSON.parse(args);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
@@ -299,6 +326,41 @@ interface ResponsesWebSearchSource {
   caption: string;
 }
 
+const MAX_SEARCH_SOURCE_TITLE_LENGTH = 200;
+const MAX_SEARCH_SOURCE_CAPTION_LENGTH = 500;
+
+function normalizeSearchSourceText(value: string, maxLength: number): string {
+  const collapsed = value
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  if (collapsed.length <= maxLength) return collapsed;
+  return `${collapsed.slice(0, maxLength - 3)}...`;
+}
+
+function toWebSearchSource(entry: unknown): ResponsesWebSearchSource | null {
+  if (!entry || typeof entry !== "object") return null;
+  const source = entry as Record<string, unknown>;
+  const url = source.url;
+  if (!validSearchResultUrl(url)) return null;
+  const rawTitle = typeof source.title === "string" && source.title.trim() ? source.title : url;
+  const title = normalizeSearchSourceText(rawTitle, MAX_SEARCH_SOURCE_TITLE_LENGTH);
+  const rawCaption =
+    typeof source.snippet === "string" && source.snippet
+      ? source.snippet
+      : typeof source.display_url === "string"
+        ? source.display_url
+        : "";
+  return {
+    type: "url",
+    url,
+    title,
+    caption: rawCaption
+      ? normalizeSearchSourceText(rawCaption, MAX_SEARCH_SOURCE_CAPTION_LENGTH)
+      : "",
+  };
+}
+
 function webSearchSources(result: unknown): ResponsesWebSearchSource[] {
   const record = result && typeof result === "object" ? (result as Record<string, unknown>) : null;
   if (!record || record.success !== true || !Array.isArray(record.results)) return [];
@@ -306,22 +368,10 @@ function webSearchSources(result: unknown): ResponsesWebSearchSource[] {
   const sources: ResponsesWebSearchSource[] = [];
   const seen = new Set<string>();
   for (const entry of record.results) {
-    if (!entry || typeof entry !== "object") continue;
-    const source = entry as Record<string, unknown>;
-    const url = source.url;
-    if (!validSearchResultUrl(url) || seen.has(url)) continue;
-    seen.add(url);
-    sources.push({
-      type: "url",
-      url,
-      title: typeof source.title === "string" && source.title.trim() ? source.title : url,
-      caption:
-        typeof source.snippet === "string" && source.snippet
-          ? source.snippet
-          : typeof source.display_url === "string"
-            ? source.display_url
-            : "",
-    });
+    const source = toWebSearchSource(entry);
+    if (!source || seen.has(source.url)) continue;
+    seen.add(source.url);
+    sources.push(source);
   }
   return sources;
 }
@@ -347,7 +397,7 @@ export function buildWebSearchCallItem(
       query:
         typeof record.query === "string"
           ? record.query
-          : typeof call.arguments.query === "string"
+          : typeof call.arguments?.query === "string"
             ? call.arguments.query
             : "",
       sources: webSearchSources(result),
@@ -367,7 +417,7 @@ function buildResponsesWebSearchOutput(call: ToolCall, result: unknown): Record<
   const query =
     typeof record?.query === "string"
       ? record.query
-      : typeof call.arguments.query === "string"
+      : typeof call.arguments?.query === "string"
         ? call.arguments.query
         : "";
   const sources = webSearchSources(result);
@@ -470,6 +520,79 @@ function buildAnthropicResultBlocks(
   });
 }
 
+function isHostedWebSearchCall(call: ToolCall, context: ExecutionContext): boolean {
+  return (
+    call.name === OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME &&
+    resolveBuiltinHandlerName(call.name, context) === "web_search"
+  );
+}
+
+function isHostedSearchOutputItem(
+  entry: unknown,
+  hostedRawItems: ReadonlySet<Record<string, unknown>>,
+  hostedSearchIds: ReadonlySet<string>
+): boolean {
+  if (!entry || typeof entry !== "object") return false;
+  const item = entry as Record<string, unknown>;
+  if (hostedRawItems.has(item)) return true;
+  if (item.type !== "function_call" && item.type !== "function_call_output") return false;
+  return hostedSearchIds.has(String(item.call_id || item.id || ""));
+}
+
+function withRecomputedOutputText(
+  root: Record<string, unknown>,
+  output: unknown[]
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...root, output };
+  const text = extractResponsesOutputText(
+    output.filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+  );
+  if (text.length > 0) next.output_text = text;
+  else delete next.output_text;
+  return next;
+}
+
+function applyResponsesToolCallResults(
+  response: any,
+  responsesOutput: NonNullable<ReturnType<typeof getResponsesOutputContainer>>,
+  toolEntries: ExtractedToolCallEntry[],
+  results: { id: string; result: unknown }[],
+  context: ExecutionContext
+): any {
+  const hostedEntries = toolEntries.filter(({ call }) => isHostedWebSearchCall(call, context));
+  const hostedSearchCalls = hostedEntries.map(({ call }) => call);
+  const hostedRawItems = new Set(
+    hostedEntries.flatMap(({ rawItem }) => (rawItem ? [rawItem] : []))
+  );
+  const hostedSearchIds = new Set(hostedSearchCalls.map((call) => call.id));
+  const functionOutputs = results
+    .filter((result) => !hostedSearchIds.has(result.id))
+    .map((result) => ({
+      type: "function_call_output",
+      call_id: result.id,
+      output: JSON.stringify(result.result),
+    }));
+
+  // Only remove the executed hosted-search round-trip. Client functions,
+  // custom skills and opaque provider output retain their existing contract.
+  const remainingOutput = responsesOutput.output.filter(
+    (entry) => !isHostedSearchOutputItem(entry, hostedRawItems, hostedSearchIds)
+  );
+  const resultById = new Map(results.map((r) => [r.id, r.result]));
+  const webSearchOutput = hostedSearchCalls.flatMap((call) =>
+    buildResponsesWebSearchOutput(call, resultById.get(call.id))
+  );
+  const output = [...remainingOutput, ...functionOutputs, ...webSearchOutput];
+
+  if (responsesOutput.root === responsesOutput.responseRoot) {
+    return withRecomputedOutputText(response, output);
+  }
+  return {
+    ...response,
+    response: withRecomputedOutputText(responsesOutput.responseRoot, output),
+  };
+}
+
 export async function handleToolCallExecution(
   response: any,
   modelId: string,
@@ -488,17 +611,18 @@ export async function handleToolCallExecution(
   // when the cache is already warm (TTL = 60 s), so repeated calls are cheap.
   await skillRegistry.loadFromDatabase(context.apiKeyId);
 
-  const toolCalls = extractToolCalls(response, modelId).filter((call) => {
+  const toolEntries = extractToolCallEntries(response, modelId).filter(({ call }) => {
     if (typeof call?.name !== "string" || !call.name) return false;
     if (resolveBuiltinHandlerName(call.name, context)) return true;
     if (context.customSkillExecutionEnabled === false) return false;
     return isRegisteredCustomSkill(call.name, context.apiKeyId);
   });
 
-  if (toolCalls.length === 0) {
+  if (toolEntries.length === 0) {
     return response;
   }
 
+  const toolCalls = toolEntries.map(({ call }) => call);
   const results = await interceptToolCalls(toolCalls, context);
 
   const provider = detectProvider(modelId);
@@ -507,44 +631,13 @@ export async function handleToolCallExecution(
     case "openai": {
       const responsesOutput = getResponsesOutputContainer(response);
       if (responsesOutput) {
-        const hostedSearchCalls = toolCalls.filter(
-          (call) =>
-            call.name === OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME &&
-            resolveBuiltinHandlerName(call.name, context) === "web_search"
+        return applyResponsesToolCallResults(
+          response,
+          responsesOutput,
+          toolEntries,
+          results,
+          context
         );
-        const hostedSearchIds = new Set(hostedSearchCalls.map((call) => call.id));
-        const functionOutputs = results
-          .filter((result) => !hostedSearchIds.has(result.id))
-          .map((result) => ({
-            type: "function_call_output",
-            call_id: result.id,
-            output: JSON.stringify(result.result),
-          }));
-
-        // Only remove the executed hosted-search round-trip. Client functions,
-        // custom skills and opaque provider output retain their existing contract.
-        const remainingOutput = responsesOutput.output.filter((entry) => {
-          if (!entry || typeof entry !== "object") return true;
-          const item = entry as Record<string, unknown>;
-          return !(
-            (item.type === "function_call" || item.type === "function_call_output") &&
-            hostedSearchIds.has(String(item.call_id || item.id || ""))
-          );
-        });
-        const resultById = new Map(results.map((r) => [r.id, r.result]));
-        const webSearchOutput = hostedSearchCalls.flatMap((call) =>
-          buildResponsesWebSearchOutput(call, resultById.get(call.id))
-        );
-        const output = [...remainingOutput, ...functionOutputs, ...webSearchOutput];
-
-        if (responsesOutput.root === responsesOutput.responseRoot) {
-          return { ...response, output };
-        }
-
-        return {
-          ...response,
-          response: { ...responsesOutput.responseRoot, output },
-        };
       }
 
       return {

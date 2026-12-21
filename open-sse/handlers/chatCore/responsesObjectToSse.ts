@@ -41,6 +41,28 @@ function textOf(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+type EmitEvent = (type: string, fields: JsonObject) => void;
+
+function emitOutputTextEvents(emit: EmitEvent, part: JsonObject, where: JsonObject): void {
+  const text = textOf(part.text);
+  emit("response.content_part.added", {
+    ...where,
+    part: { ...part, text: "", annotations: [] },
+  });
+  if (text) emit("response.output_text.delta", { ...where, delta: text, logprobs: [] });
+  if (Array.isArray(part.annotations)) {
+    part.annotations.forEach((annotation: unknown, annotationIndex: number) => {
+      if (!isObject(annotation)) return;
+      emit("response.output_text.annotation.added", {
+        ...where,
+        annotation_index: annotationIndex,
+        annotation,
+      });
+    });
+  }
+  emit("response.output_text.done", { ...where, text, logprobs: [] });
+}
+
 export function isResponsesObject(body: unknown): body is JsonObject {
   return isObject(body) && body.object === "response" && Array.isArray(body.output);
 }
@@ -87,23 +109,7 @@ export function synthesizeResponsesSseFromObject(response: JsonObject): string {
         if (!isObject(part)) return;
         const where = { item_id: itemId, output_index: outputIndex, content_index: contentIndex };
         if (part.type === "output_text") {
-          const text = textOf(part.text);
-          emit("response.content_part.added", {
-            ...where,
-            part: { ...part, text: "", annotations: [] },
-          });
-          if (text) emit("response.output_text.delta", { ...where, delta: text, logprobs: [] });
-          if (Array.isArray(part.annotations)) {
-            part.annotations.forEach((annotation: unknown, annotationIndex: number) => {
-              if (!isObject(annotation)) return;
-              emit("response.output_text.annotation.added", {
-                ...where,
-                annotation_index: annotationIndex,
-                annotation,
-              });
-            });
-          }
-          emit("response.output_text.done", { ...where, text, logprobs: [] });
+          emitOutputTextEvents(emit, part, where);
         } else if (part.type === "refusal") {
           const refusal = textOf(part.refusal);
           emit("response.content_part.added", { ...where, part: { ...part, refusal: "" } });

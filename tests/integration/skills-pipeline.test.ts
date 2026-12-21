@@ -865,7 +865,7 @@ test("web_search fallback converts built-in tools for unsupported providers and 
   assert.equal(output.results[0].title, "OmniRoute Search Result");
 });
 
-test("web_search fallback preserves Responses API output by appending function_call_output", async () => {
+test("web_search fallback returns a native web_search_call and cited message without the internal round-trip", async () => {
   await seedConnection("openai", { apiKey: "sk-openai-web-search-responses" });
   await seedConnection("serper-search", { apiKey: "serper-search-key" });
   const apiKey = await seedApiKey();
@@ -920,20 +920,37 @@ test("web_search fallback preserves Responses API output by appending function_c
     })
   );
   const json = (await response.json()) as any;
-  const functionCall = json.output.find((item) => item.type === "function_call");
-  const functionCallOutput = json.output.find((item) => item.type === "function_call_output");
+  const webSearchCall = json.output.find((item) => item.type === "web_search_call");
+  const message = json.output.find((item) => item.type === "message");
 
   assert.equal(response.status, 200);
-  assert.ok(functionCall, "should include the original function_call item");
-  assert.ok(functionCallOutput, "should append function_call_output");
-  assert.equal(functionCall.name, OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME);
-  assert.equal(functionCallOutput.call_id, "call_responses_web_search");
-  const output =
-    typeof functionCallOutput.output === "string"
-      ? JSON.parse(functionCallOutput.output)
-      : functionCallOutput.output;
-  assert.equal(output.success, true);
-  assert.equal(output.results[0].title, "Responses Search Result");
+  assert.equal(
+    json.output.some((item: Record<string, unknown>) => item.type === "function_call"),
+    false,
+    "the internal hosted-search function_call is not exposed"
+  );
+  assert.equal(
+    json.output.some((item: Record<string, unknown>) => item.type === "function_call_output"),
+    false,
+    "the internal hosted-search function_call_output is not exposed"
+  );
+  assert.ok(webSearchCall, "should return a native web_search_call item");
+  assert.equal(webSearchCall.action.type, "search");
+  assert.equal(webSearchCall.action.query, "latest omniroute roadmap");
+  assert.deepEqual(webSearchCall.action.sources, [
+    {
+      type: "url",
+      title: "Responses Search Result",
+      url: "https://example.com/responses",
+      caption: "Responses API fallback result",
+    },
+  ]);
+  assert.ok(message, "should add a cited assistant message");
+  assert.match(message.content[0].text, /Responses API fallback result/);
+  assert.deepEqual(
+    message.content[0].annotations.map((annotation: Record<string, unknown>) => annotation.url),
+    ["https://example.com/responses"]
+  );
 });
 
 test("web_search fallback emits a native web_search_call output item with sources in the responses pipeline", async () => {
@@ -993,24 +1010,29 @@ test("web_search fallback emits a native web_search_call output item with source
     output: Array<Record<string, unknown>>;
   };
   const webSearchCall = json.output.find((item) => item.type === "web_search_call");
-  const functionCallOutput = json.output.find((item) => item.type === "function_call_output");
+  const message = json.output.find((item) => item.type === "message") as any;
   const webSearchAction = webSearchCall?.action as
     { type?: string; query?: string; sources?: Array<Record<string, unknown>> } | undefined;
 
   assert.equal(response.status, 200);
   assert.ok(webSearchCall, "should append a native web_search_call output item");
   assert.equal(webSearchCall.status, "completed");
-  assert.equal(webSearchAction?.type, "web_search");
+  assert.equal(webSearchAction?.type, "search");
   assert.equal(webSearchAction?.query, "latest omniroute release");
   assert.ok(Array.isArray(webSearchAction?.sources), "sources should be an array");
+  assert.equal(webSearchAction?.sources?.[0]?.type, "url");
   assert.equal(webSearchAction?.sources?.[0]?.title, "Web Search Call Result");
   assert.equal(webSearchAction?.sources?.[0]?.url, "https://example.com/web-search-call");
   assert.equal(
     webSearchAction?.sources?.[0]?.caption,
     "Result surfaced by the native web_search_call item"
   );
-  // Existing function-call round-trip is preserved for backward compatibility.
-  assert.ok(functionCallOutput, "should still append function_call_output");
+  assert.equal(
+    json.output.some((item) => item.type === "function_call_output"),
+    false,
+    "the internal hosted-search round-trip is not exposed"
+  );
+  assert.match(message.content[0].text, /Result surfaced by the native web_search_call item/);
 });
 
 test("web_search fallback executes stream:true responses requests non-streaming and emits web_search_call", async () => {
@@ -1076,8 +1098,7 @@ test("web_search fallback executes stream:true responses requests non-streaming 
   assert.equal(completed.length, 1, "exactly one response.completed");
   const json = completed[0].response as { output: Array<Record<string, unknown>> };
   const webSearchCall = json.output.find((item) => item.type === "web_search_call");
-  const functionCall = json.output.find((item) => item.type === "function_call");
-  const functionCallOutput = json.output.find((item) => item.type === "function_call_output");
+  const message = json.output.find((item) => item.type === "message") as any;
 
   assert.equal(response.status, 200);
   // The upstream must have been called non-streaming so interception can run.
@@ -1085,11 +1106,25 @@ test("web_search fallback executes stream:true responses requests non-streaming 
   assert.equal(upstreamBodies[0].stream, false);
   assert.ok(webSearchCall, "should return a web_search_call item for a stream:true request");
   const webSearchAction = webSearchCall?.action as
-    { query?: string; sources?: Array<Record<string, unknown>> } | undefined;
+    { type?: string; query?: string; sources?: Array<Record<string, unknown>> } | undefined;
+  assert.equal(webSearchAction?.type, "search");
   assert.equal(webSearchAction?.query, "streaming fallback probe");
   assert.equal(webSearchAction?.sources?.[0]?.title, "Streaming Response Result");
-  assert.ok(functionCall, "should include the original function_call item");
-  assert.ok(functionCallOutput, "should include the function_call_output item");
+  assert.equal(
+    json.output.some((item) => item.type === "function_call"),
+    false,
+    "the internal hosted-search function_call is not exposed"
+  );
+  assert.equal(
+    json.output.some((item) => item.type === "function_call_output"),
+    false,
+    "the internal hosted-search function_call_output is not exposed"
+  );
+  assert.match(message.content[0].text, /Result from the forced non-streaming path/);
+  assert.deepEqual(
+    message.content[0].annotations.map((annotation: Record<string, unknown>) => annotation.url),
+    ["https://example.com/streaming-result"]
+  );
 });
 
 test("web_search fallback auto-selects a configured paid provider over duckduckgo-free in responses pipeline", async () => {
@@ -1154,18 +1189,15 @@ test("web_search fallback auto-selects a configured paid provider over duckduckg
     })
   );
   const json = (await response.json()) as any;
-  const functionCall = json.output.find((item) => item.type === "function_call");
-  const functionCallOutput = json.output.find((item) => item.type === "function_call_output");
-  const output =
-    typeof functionCallOutput.output === "string"
-      ? JSON.parse(functionCallOutput.output)
-      : functionCallOutput.output;
+  const webSearchCall = json.output.find((item) => item.type === "web_search_call");
+  const message = json.output.find((item) => item.type === "message") as any;
+  const sources = webSearchCall?.action?.sources ?? [];
 
   assert.equal(response.status, 200);
-  assert.ok(functionCall, "should include the original function_call item");
-  assert.ok(functionCallOutput, "should append function_call_output");
-  assert.equal(functionCall.name, OMNIROUTE_WEB_SEARCH_FALLBACK_TOOL_NAME);
-  assert.equal(functionCallOutput.call_id, "call_responses_auto_search");
-  assert.equal(output.provider, "serper-search");
-  assert.equal(output.results[0].title, "Paid Provider Result");
+  assert.ok(webSearchCall, "should return a native web_search_call item");
+  assert.equal(webSearchCall.action.type, "search");
+  assert.equal(sources.length, 1, "auto-selection must use the configured paid provider");
+  assert.equal(sources[0].title, "Paid Provider Result");
+  assert.equal(sources[0].url, "https://example.com/paid");
+  assert.match(message.content[0].text, /Result from the configured paid search provider/);
 });
