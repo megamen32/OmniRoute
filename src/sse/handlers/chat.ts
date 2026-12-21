@@ -120,6 +120,7 @@ import {
 } from "./chat/agentGuardGate.ts";
 import * as resolvedPolicy from "./chat/resolvedModelPolicy.ts";
 import { recordGateRejection, recordQuotaParkedSkip } from "./quotaParkedSkipUsage";
+import { resolveZCodeApiProvider } from "./chat/zcodeApiProvider.ts";
 import { getCombos } from "@/lib/db/combos";
 import { resolveModelLockoutSettings } from "@/lib/resilience/modelLockoutSettings";
 import {
@@ -1780,12 +1781,17 @@ async function handleSingleModelChat(
     resolvedThinkingEffort,
   } = resolved;
   // Use explicit credential redirects, but preserve resolved node IDs for implicit prefixes.
-  const provider = (() => {
+  const credentialProvider = (() => {
     if (!runtimeOptions.providerId) return resolvedProvider;
     if (runtimeOptions.providerId === resolvedProvider) return resolvedProvider;
     if (modelStr.startsWith(runtimeOptions.providerId + "/")) return resolvedProvider;
     return runtimeOptions.providerId;
   })();
+  const zcodeRoute = resolveZCodeApiProvider(resolvedProvider, credentialProvider);
+  if (zcodeRoute.kind === "app-only") {
+    return errorResponse(403, "ZCode Start Plan is available only in the official ZCode app");
+  }
+  const provider = zcodeRoute.provider;
   // Custom OpenAI-compatible node: a POST with an ambiguous outcome is never replayed
   // (see chat/customNodeReplayPolicy.ts); definite rejections keep normal fallback.
   const customProviderNoReplay = isCustomOpenAICompatibleProvider(provider);
