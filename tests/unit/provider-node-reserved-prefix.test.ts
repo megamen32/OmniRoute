@@ -163,6 +163,32 @@ test("shared set excludes manual aliases that never intercept nodes at runtime",
   assert.equal(RESERVED_PROVIDER_PREFIXES.has("aq"), false);
 });
 
+test("registry IDs and aliases, including ZCode tariffs, are reserved", async () => {
+  const { REGISTRY } = await import("../../open-sse/config/providerRegistry.ts");
+  for (const entry of Object.values(REGISTRY)) {
+    if (entry.id) assert.equal(isReservedProviderPrefix(entry.id), true, entry.id);
+    if (entry.alias) assert.equal(isReservedProviderPrefix(entry.alias), true, entry.alias);
+  }
+  for (const prefix of [
+    "zcode-start",
+    "zc-start",
+    "zcode-individual",
+    "zc-individual",
+    "zcode-cn-start",
+    "zc-cn-start",
+    "zcode-cn-individual",
+    "zc-cn-individual",
+  ]) {
+    assert.equal(isReservedProviderPrefix(prefix), true, prefix);
+    assert.equal(
+      createProviderNodeSchema.safeParse({ name: "collision", prefix, apiType: "chat" }).success,
+      false,
+      prefix
+    );
+  }
+  assert.equal(RESERVED_PREFIX_COUNT, RESERVED_PROVIDER_PREFIXES.size);
+});
+
 test("shared set size includes live REGISTRY and retired Designer + Felo + Qwen Web prefixes", () => {
   // 2026-08-30: 398 → 400 with Perplexity Agent API (#12103) and the second prefix the same
   // afternoon batch registered — computed, not hand-derived (see the note below).
@@ -241,8 +267,8 @@ test("shared set size includes live REGISTRY and retired Designer + Felo + Qwen 
   // DotHoosh reserves its id and the distinct alias "dh" (+2: 463 -> 465).
   // The six W06 providers also use their IDs as aliases (+6: 465 -> 471).
   // LLMTR reserves its id and its short alias (+2: 471 -> 473).
-  // Measured on the merged tree: RESERVED_PROVIDER_PREFIXES.size = 473.
-  assert.equal(RESERVED_PREFIX_COUNT, 473);
+  // ZCode reserves four tariff IDs and four distinct aliases (+8).
+  assert.equal(RESERVED_PREFIX_COUNT, 481);
   for (const id of ["gizmo", "kiosapi", "plugsky", "septor"]) {
     assert.equal(RESERVED_PROVIDER_PREFIXES.has(id), true, id);
   }
@@ -260,6 +286,7 @@ test("shared set size includes live REGISTRY and retired Designer + Felo + Qwen 
   assert.equal(RESERVED_PROVIDER_PREFIXES.has("lt"), true);
   assert.equal(RESERVED_PROVIDER_PREFIXES.has("opencode-server"), true);
   assert.equal(RESERVED_PROVIDER_PREFIXES.has("ocs"), true);
+  assert.equal(RESERVED_PROVIDER_PREFIXES.has("zcode-start"), true);
   for (const id of ["replicate", "cerebrium", "hetzner", "grokified"]) {
     assert.equal(RESERVED_PROVIDER_PREFIXES.has(id), true);
   }
