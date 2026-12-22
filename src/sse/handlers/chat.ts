@@ -120,7 +120,7 @@ import {
 } from "./chat/agentGuardGate.ts";
 import * as resolvedPolicy from "./chat/resolvedModelPolicy.ts";
 import { recordGateRejection, recordQuotaParkedSkip } from "./quotaParkedSkipUsage";
-import { resolveZCodeApiProvider } from "./chat/zcodeApiProvider.ts";
+import { isZCodeAppOnlyTarget, resolveZCodeApiProvider } from "./chat/zcodeApiProvider.ts";
 import { getCombos } from "@/lib/db/combos";
 import { resolveModelLockoutSettings } from "@/lib/resilience/modelLockoutSettings";
 import {
@@ -1154,6 +1154,8 @@ async function handleAdmittedChat(
         trafficType?: "production" | "shadow";
       }
     ) => {
+      const targetProvider = comboTargetCredentialProviderId(target);
+      if (isZCodeAppOnlyTarget(modelString, targetProvider)) return false;
       const preflightDecision = await evaluateComboTargetPreflight({
         apiKey,
         apiKeyInfo,
@@ -1184,11 +1186,10 @@ async function handleAdmittedChat(
       const modelInfo = await getComboPreflightModelInfo(antigravityEffort?.address ?? modelString);
       if (!modelInfo) return false;
       if (modelInfo?.errorType === "model_not_found") return "model_not_in_catalog";
-      const provider = comboCheckProvider(
-        modelString,
-        modelInfo,
-        comboTargetCredentialProviderId(target)
-      );
+      const credentialProvider = comboCheckProvider(modelString, modelInfo, targetProvider);
+      const zcodeRoute = resolveZCodeApiProvider(modelInfo.provider ?? "", credentialProvider ?? "");
+      if (zcodeRoute.kind === "app-only") return false;
+      const provider = zcodeRoute.provider || undefined;
       // A shadow target is checked without touching the foreground request's guard state.
       const recordState = trafficTypeOf(target) !== "shadow";
       if (agentGuardRefusal({ request, provider, modelStr: modelString, apiKeyInfo, recordState }))
@@ -1638,6 +1639,9 @@ async function handleSingleModelChat(
   comboStrategy: string | null = null,
   isCombo: boolean = false
 ): Promise<Response> {
+  if (isZCodeAppOnlyTarget(modelStr, runtimeOptions.providerId)) {
+    return errorResponse(403, "ZCode Start Plan is available only in the official ZCode app");
+  }
   const requestUpstreamStartTimeoutMs = resolveInternalUpstreamStartTimeoutMs(request);
 
   // Resolve the optional family before model metadata, credential and breaker gates.
