@@ -49,7 +49,7 @@ test("#14111 function_call_output images lift into a following multimodal user m
   const imageMsg = messages[toolIdx + 1];
   assert.equal(imageMsg.role, "user", "images must ride a following user message");
   assert.deepEqual(imageMsg.content, [
-    { type: "image_url", image_url: { url: IMAGE_A, detail: "original" } },
+        { type: "image_url", image_url: { url: IMAGE_A, detail: "high" } },
   ]);
 });
 
@@ -73,6 +73,26 @@ test("#14111 multiple images in one output stay ordered in a single user message
   assert.deepEqual(imageMsg.content, [
     { type: "image_url", image_url: { url: IMAGE_A } },
     { type: "image_url", image_url: { url: IMAGE_B, detail: "high" } },
+  ]);
+});
+
+test("Responses image details are normalized for Chat Completions", () => {
+  const messages = translate([
+    {
+      type: "message",
+      role: "user",
+      content: [
+        { type: "input_image", image_url: IMAGE_A, detail: "original" },
+        { type: "input_image", image_url: IMAGE_B, detail: "invalid" },
+        { type: "input_image", image_url: IMAGE_A, detail: "low" },
+      ],
+    },
+  ]);
+
+  assert.deepEqual(messages[0].content, [
+    { type: "image_url", image_url: { url: IMAGE_A, detail: "high" } },
+    { type: "image_url", image_url: { url: IMAGE_B } },
+    { type: "image_url", image_url: { url: IMAGE_A, detail: "low" } },
   ]);
 });
 
