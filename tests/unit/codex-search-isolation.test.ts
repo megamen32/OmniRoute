@@ -101,6 +101,7 @@ test.beforeEach(async () => {
         ? new Response("Unavailable", { status: 503 })
         : Response.json({ web: { results: [] } });
     }
+    if (url.includes("keenable.ai")) return Response.json({ results: [] });
     if (url.includes("duckduckgo.com")) return new Response("<html></html>");
     if (url.includes("google.serper.dev")) return Response.json({ organic: [] });
     throw new Error(`No network permitted: ${url}`);
@@ -181,14 +182,14 @@ for (const blocked of ["codex-search", "codex_search", "duckduckgo-free", "serpe
     if (blocked.startsWith("codex")) await seed();
     if (blocked === "serper-search") await seed("serper-search");
     await seed("brave-search");
-    // Context7's anonymous tier precedes DuckDuckGo in the base alternate order.
+    // Isolate DuckDuckGo by excluding the other anonymous providers.
     // Make it unavailable as well as blocked, so even the unfixed route reaches
     // DuckDuckGo and proves that provider's execution-time policy check matters.
     const context7 = await seed("context7");
     await providers.updateProviderConnection(String(context7.id), {
       rateLimitedUntil: new Date(Date.now() + 60_000).toISOString(),
     });
-    await settings.updateSettings({ blockedProviders: [blocked, "context7"] });
+    await settings.updateSettings({ blockedProviders: [blocked, "context7", "keenable-search"] });
     braveFails = true;
     const response = await post();
     const forbiddenHost = blocked.startsWith("codex")
@@ -208,10 +209,10 @@ for (const blocked of ["codex-search", "codex_search", "duckduckgo-free", "serpe
 
 for (const target of ["route", "mirror"]) {
   for (const codex of [false, true]) {
-    test(`${target}: tokenless AnySearch preserves ${codex ? "Codex promotion" : "base DuckDuckGo default"}`, async () => {
+    test(`${target}: tokenless AnySearch preserves ${codex ? "Codex promotion" : "base Keenable default"}`, async () => {
       await seed("anysearch-search", null);
       if (codex) await seed();
-      const expected = codex ? "codex-search" : "duckduckgo-free";
+      const expected = codex ? "codex-search" : "keenable-search";
       if (target === "route") {
         const response = await post();
         assert.equal(response.status, 200);
@@ -221,7 +222,7 @@ for (const target of ["route", "mirror"]) {
         assert.equal(result.data.provider, expected);
       }
       assert.ok(calls.length > 0);
-      assert.ok(calls.every((url) => url.includes(codex ? "chatgpt.com" : "duckduckgo.com")));
+      assert.ok(calls.every((url) => url.includes(codex ? "chatgpt.com" : "keenable.ai")));
     });
   }
 
@@ -252,10 +253,10 @@ for (const target of ["route", "mirror"]) {
     if (target === "route") {
       const response = await post();
       assert.equal(response.status, 200);
-      assert.equal((await response.json()).provider, "duckduckgo-free");
+      assert.equal((await response.json()).provider, "keenable-search");
     } else {
       const result = await executeWebSearch({ query: `backoff mirror ${sequence++}` });
-      assert.equal(result.data.provider, "duckduckgo-free");
+      assert.equal(result.data.provider, "keenable-search");
     }
     assert.ok(!calls.includes(CODEX_URL));
   });
@@ -269,6 +270,6 @@ test("scope excluding Codex keeps base keyless opt-in with tokenless AnySearch",
   });
   const response = await post(key.key as string);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).provider, "duckduckgo-free");
-  assert.ok(calls.length > 0 && calls.every((url) => url.includes("duckduckgo.com")));
+  assert.equal((await response.json()).provider, "keenable-search");
+  assert.ok(calls.length > 0 && calls.every((url) => url.includes("keenable.ai")));
 });

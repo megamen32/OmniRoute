@@ -53,7 +53,10 @@ import type { z } from "zod";
 import type { ApiKeyPolicyResult } from "@/shared/utils/apiKeyPolicy";
 import { runWebEndpointCombo } from "@/lib/combos/webEndpointCombo";
 import { isModelLocked } from "@omniroute/open-sse/services/accountFallback.ts";
-import { orderAutoSearchFallbacks } from "@/lib/search/codexSearchAutoFallback";
+import {
+  compareSearchFallbacks,
+  orderAutoSearchFallbacks,
+} from "@/lib/search/codexSearchAutoFallback";
 import { searchKeyLockModel } from "@omniroute/open-sse/handlers/search/borrowedKeyLock.ts";
 
 const CORS_HEADERS = {
@@ -336,7 +339,7 @@ async function executeSearchBody(
             supportsSearchType(provider, body.search_type) &&
             !isProviderBlockedByIdOrAlias(provider.id, blockedProviders)
         ),
-        (a, b) => a.costPerQuery - b.costPerQuery
+        compareSearchFallbacks
       );
 
       for (const fallbackProvider of fallbackProviders) {
@@ -347,8 +350,8 @@ async function executeSearchBody(
           credentials = {};
           break;
         }
-        const fallbackCreds = await resolveSearchCredentials(
-          fallbackProvider.id,
+        const fallbackCreds = await resolveSearchExecutionCredentials(
+          fallbackProvider,
           allowedConnections
         );
         if (isAllRateLimitedCredentials(fallbackCreds)) continue;
@@ -393,7 +396,10 @@ async function executeSearchBody(
     // failover so out-of-the-box search still works when no credentialed provider
     // is configured. Only used when no real alternate was found above.
     if (!alternateProviderId) {
-      for (const provider of orderAutoSearchFallbacks(Object.values(SEARCH_PROVIDERS))) {
+      for (const provider of orderAutoSearchFallbacks(
+        Object.values(SEARCH_PROVIDERS),
+        (a, b) => Number(b.id === "duckduckgo-free") - Number(a.id === "duckduckgo-free")
+      )) {
         if (!provider.fallbackOnly || provider.id === providerConfig.id) continue;
         if (isProviderBlockedByIdOrAlias(provider.id, blockedProviders)) continue;
         if (isUnconfiguredLoopbackSearchProvider(provider)) continue;

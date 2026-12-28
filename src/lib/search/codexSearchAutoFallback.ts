@@ -38,3 +38,14 @@ export function orderAutoSearchFallbacks<T extends { id: string }>(
     Number(b.id === CODEX_SEARCH_PROVIDER_ID) - Number(a.id === CODEX_SEARCH_PROVIDER_ID);
   return [...providers].sort((a, b) => codexFirst(a, b) || (compare ? compare(a, b) : 0));
 }
+
+/** Keep paid and opted-in subscription selection intact; prefer Keenable among free web providers. */
+export function compareSearchFallbacks(
+  a: { id: string; costPerQuery: number },
+  b: { id: string; costPerQuery: number }
+) {
+  return (
+    a.costPerQuery - b.costPerQuery ||
+    Number(b.id === "keenable-search") - Number(a.id === "keenable-search")
+  );
+}

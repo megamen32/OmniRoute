@@ -39,20 +39,19 @@ test("issue #13928: a cache-hit /v1/search response logs its own call_logs row",
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;
 
-  const liteHtml = `<html><body>
-    <a href="https://example.com/cache-hit-result" class='result-link'>Cache hit fixture result</a>
-    <td class='result-snippet'>Fixture snippet</td>
-  </body></html>`;
-
   globalThis.fetch = async () => {
     fetchCalls++;
-    return new Response(liteHtml, { status: 200, headers: { "content-type": "text/html" } });
+    return Response.json({
+      results: [
+        {
+          url: "https://example.com/cache-hit-result",
+          title: "Cache hit fixture result",
+          snippet: "Fixture snippet",
+        },
+      ],
+    });
   };
 
-  // No `provider` — mirrors PR #11097's contract: zero-credential /v1/search
-  // auto-promotes the fallback-only duckduckgo-free provider. An explicit
-  // `provider: "duckduckgo-free"` would instead route through
-  // getProviderCredentialsWithQuotaPreflight()'s live-network preflight.
   const makeRequest = () =>
     new Request("http://localhost/api/v1/search", {
       method: "POST",
@@ -85,7 +84,7 @@ test("issue #13928: a cache-hit /v1/search response logs its own call_logs row",
       .getDbInstance()
       .prepare(
         `SELECT status, cache_source FROM call_logs
-         WHERE path = '/v1/search' AND provider = 'duckduckgo-free'
+         WHERE path = '/v1/search' AND provider = 'keenable-search'
          ORDER BY timestamp ASC`
       )
       .all() as Array<{ status: number; cache_source: string }>;
