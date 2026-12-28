@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { zcodeAuthCooldown } from "./authCooldown.ts";
+import { createHash, randomUUID } from "node:crypto";
 import type { ExecuteInput, ExecutorExecuteResult } from "../base.ts";
 import { translateSseResponse } from "../glm.ts";
 import { translateNonStreamingResponse } from "../../handlers/responseTranslator.ts";
@@ -237,6 +238,9 @@ export async function executeZcodeGateway(
   const apiKey = requestAuth?.apiKey.trim();
   if (!apiKey)
     return errorResponse(401, "Native ZCode gateway requires request-scoped account authorization");
+  const fingerprint = createHash("sha256").update(apiKey).digest("hex");
+  if (!zcodeAuthCooldown.acquire(fingerprint))
+    return errorResponse(401, "ZCode account needs a new login");
   const consumerCancellation = new AbortController();
   const signal = input.signal
     ? AbortSignal.any([input.signal, consumerCancellation.signal])
@@ -245,6 +249,7 @@ export async function executeZcodeGateway(
     const session = randomUUID();
     const requestId = input.correlationId || randomUUID();
     const result = await fetchNativeZcode(apiKey, body, session, requestId, signal);
+    zcodeAuthCooldown.settle(fingerprint, result.response.status);
     if (!result.response.ok) return await upstreamErrorResponse(result.response, apiKey, input);
     const response = await clientResponse(result.response, input);
     response.headers.delete("set-cookie");
@@ -261,6 +266,7 @@ export async function executeZcodeGateway(
       model: body.model,
     };
   } catch (error) {
+    zcodeAuthCooldown.settle(fingerprint, 503);
     return transportFailure(input, error);
   }
 }

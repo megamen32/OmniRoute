@@ -6,6 +6,7 @@
  * predicates are re-exported from combo.ts for backward compatibility.
  */
 
+import { isRequestShapeError } from "../../../src/sse/services/requestShape.ts";
 import { isMarkedLocalProcessPressureResponse } from "../../utils/localPressureResponse.ts";
 import {
   EXECUTOR_CONTRACT_VIOLATION_CODE,
@@ -638,6 +639,7 @@ export function shouldSkipConnDisable(
   }
   const isReqScoped400 =
     isRequestScoped400(result.status, errorText) ||
+    isRequestShapeError(result.status, errorText, provider) ||
     isProviderModelUnsupported400(result.status, errorText, provider, result.errorCode) ||
     isParamValidation400(errorText) ||
     (result.status === 400 &&

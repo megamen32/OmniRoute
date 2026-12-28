@@ -1,3 +1,4 @@
+import { isDeclaredGlmFlashRoute, orderDeclaredGlmFlashTargets } from "./glmFlashRoute.ts";
 import {
   errorResponse,
   unavailableResponse,
@@ -629,7 +630,9 @@ export async function resolveAutoStrategyOrder(
       true;
     const headTargets = preserveRungOrder
       ? restoreIncomingOrder(rankedTargets, eligibleTargets)
-      : [selectedTarget, ...rankedTargets];
+      : isDeclaredGlmFlashRoute(eligibleTargets)
+        ? orderDeclaredGlmFlashTargets(rankedTargets)
+        : [selectedTarget, ...rankedTargets];
     let fallbackTargets = hasAccountPreferences ? [] : eligibleTargets;
     if (strictBudgetCap) {
       fallbackTargets = filterBudgetFallbackTargets(
