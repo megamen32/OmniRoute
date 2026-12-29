@@ -65,6 +65,16 @@
       "configSource": "bedrock",
       "provider": "bedrock"
     },
+    "bigmodel-individual": {
+      "className": "GlmExecutor",
+      "configSource": "bigmodel-individual",
+      "provider": "bigmodel-individual"
+    },
+    "bigmodel-start": {
+      "className": "GlmExecutor",
+      "configSource": "bigmodel-start",
+      "provider": "bigmodel-start"
+    },
     "blackbox-web": {
       "className": "BlackboxWebExecutor",
       "configSource": "<custom-config>",
@@ -675,6 +685,16 @@
       "configSource": "<custom-config>",
       "provider": "yuanbao-web"
     },
+    "zai-individual": {
+      "className": "GlmExecutor",
+      "configSource": "zai-individual",
+      "provider": "zai-individual"
+    },
+    "zai-start": {
+      "className": "GlmExecutor",
+      "configSource": "zai-start",
+      "provider": "zai-start"
+    },
     "zai-web": {
       "className": "ZaiWebExecutor",
       "configSource": "<custom-config>",
@@ -721,6 +741,6 @@
       "provider": "zai-web"
     }
   },
-  "keyCount": 144,
+  "keyCount": 148,
   "sharedInstances": []
 }

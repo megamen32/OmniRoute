@@ -22,6 +22,12 @@ import { llamagateProvider } from "./registry/llamagate/index.ts";
 import { glmProvider } from "./registry/glm/index.ts";
 import { glmtProvider } from "./registry/glm/t/index.ts";
 import { glm_cnProvider } from "./registry/glm/cn/index.ts";
+import {
+  bigmodelIndividualProvider,
+  bigmodelStartProvider,
+  zaiIndividualProvider,
+  zaiStartProvider,
+} from "./registry/zcodeCodingPlans.ts";
 import { agnes_cnProvider } from "./registry/agnes/cn/index.ts";
 import { traeProvider } from "./registry/trae/index.ts";
 import { muse_spark_webProvider } from "./registry/muse-spark-web/index.ts";
@@ -313,6 +319,10 @@ export const REGISTRY: Record<string, RegistryEntry> = {
   glm: glmProvider,
   glmt: glmtProvider,
   "glm-cn": glm_cnProvider,
+  "zai-start": zaiStartProvider,
+  "zai-individual": zaiIndividualProvider,
+  "bigmodel-start": bigmodelStartProvider,
+  "bigmodel-individual": bigmodelIndividualProvider,
   trae: traeProvider,
   "muse-spark-web": muse_spark_webProvider,
   lmarena: lmarenaProvider,

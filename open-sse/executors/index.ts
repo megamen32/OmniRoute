@@ -54,6 +54,11 @@ const lazyExecutors: Record<string, () => Promise<BaseExecutor>> = {
   trae: () => import("./trae.ts").then((m) => new m.TraeExecutor()),
   glm: () => import("./glm.ts").then((m) => new m.GlmExecutor("glm")),
   "glm-cn": () => import("./glm.ts").then((m) => new m.GlmExecutor("glm-cn")),
+  "zai-start": () => import("./glm.ts").then((m) => new m.GlmExecutor("zai-start")),
+  "zai-individual": () => import("./glm.ts").then((m) => new m.GlmExecutor("zai-individual")),
+  "bigmodel-start": () => import("./glm.ts").then((m) => new m.GlmExecutor("bigmodel-start")),
+  "bigmodel-individual": () =>
+    import("./glm.ts").then((m) => new m.GlmExecutor("bigmodel-individual")),
   glmt: () => import("./glm.ts").then((m) => new m.GlmExecutor("glmt")),
   cu: () => import("./cursor.ts").then((m) => new m.CursorExecutor()), // Alias for cursor
   "cursor-api": () => import("./cursor.ts").then((m) => new m.CursorExecutor("cursor-api")),
