@@ -211,6 +211,7 @@ export const comboRuntimeConfigSchema = z
     // wins over the global `settings.disableSessionStickiness` fallback. Default false
     // preserves the #3825 prompt-cache/504 fix.
     disableSessionStickiness: z.boolean().optional(),
+    strictRequestContextRouting: z.boolean().optional(),
     stickyWeightedLimit: z.coerce.number().int().min(0).max(1000).optional(),
     healthCheckEnabled: z.boolean().optional(),
     healthCheckTimeoutMs: z.coerce.number().int().min(100).max(30000).optional(),

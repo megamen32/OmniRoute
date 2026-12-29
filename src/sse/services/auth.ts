@@ -1,4 +1,5 @@
 import { isZcodeTariffQuota429 } from "@omniroute/open-sse/handlers/chatCore/keyHealth.ts";
+import { claimCodexRecoveryCanary } from "./codexRecoveryCanary";
 import {
   MODEL_UNAVAILABLE_SELECTION,
   type CredentialSelectionOptions,
@@ -1639,6 +1640,21 @@ export async function getProviderCredentials(
       return true;
     });
 
+    if (provider === "codex" && requestedModel && availableConnections.length === 0 &&
+        !allowSuppressedConnections && explicitProbeKind !== "probe") {
+      const canary = connections.find((connection) =>
+        connectionFilterStatus.get(connection.id) === "modelLocked" &&
+        claimCodexRecoveryCanary(
+          connection,
+          requestedModel,
+          getModelLockoutInfo(provider, connection.id, requestedModel)
+        )
+      );
+      if (canary) {
+        availableConnections = [canary];
+        connectionFilterStatus.set(canary.id, "quotaRecoveryCanary");
+      }
+    }
     if (provider === "antigravity" || provider === "agy") {
       const projectAwareConnections =
         preferAntigravityConnectionsWithStoredProject(availableConnections);

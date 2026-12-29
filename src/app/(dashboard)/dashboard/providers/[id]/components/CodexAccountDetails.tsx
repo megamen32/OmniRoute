@@ -95,6 +95,7 @@ export default function CodexAccountDetails({ pool }: CodexAccountDetailsProps) 
             </div>
           ))}
       </div>
+      <p className="mt-2 text-xs text-text-muted">{t("codexQuotaProtectionExplanation")}</p>
       {limited && (
         <Button
           variant="ghost"

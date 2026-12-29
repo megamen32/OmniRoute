@@ -7728,6 +7728,7 @@
     "cheaperInferenceSupporterTooltip": "Cheaper Inference backs OmniRoute as an Open Source Friend",
     "kimiPartnerLinkNote": "Partner link — supports OmniRoute at no extra cost to you",
     "codexQuotaPools": "Codex quota pools",
+    "codexQuotaProtectionExplanation": "Quota protection uses your configured 5-hour and weekly cutoffs. A fresh quota reading does not erase an upstream 429; recovery is checked with a limited real request.",
     "codexPoolAvailable": "Available",
     "codexPoolPartiallyLimited": "Partially limited",
     "codexPoolFullyLimited": "Fully limited",

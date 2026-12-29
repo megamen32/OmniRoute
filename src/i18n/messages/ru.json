@@ -7728,6 +7728,7 @@
     "cheaperInferenceSupporterTooltip": "Cheaper Inference поддерживает OmniRoute как друг открытого кода",
     "kimiPartnerLinkNote": "Партнерская ссылка — поддерживает OmniRoute без дополнительных затрат с вашей стороны",
     "codexQuotaPools": "Пулы квот Codex",
+    "codexQuotaProtectionExplanation": "Защита квоты учитывает заданные пороги для 5 часов и недели. Новое чтение квоты не снимает upstream-ошибку 429: восстановление проверяется ограниченным реальным запросом.",
     "codexPoolAvailable": "Доступен",
     "codexPoolPartiallyLimited": "Частично ограничен",
     "codexPoolFullyLimited": "Полностью ограничен",
