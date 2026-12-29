@@ -11,6 +11,8 @@ const target = (provider: string, model = "model", account = "one") =>
   }) as ResolvedComboTarget;
 const start = target("zcode-start"),
   individual = target("zcode-individual");
+const cnStart = target("zcode-cn-start"),
+  cnIndividual = target("zcode-cn-individual");
 const glm = target("glm"),
   mm = target("minimax"),
   cn = target("bigmodel");
@@ -29,6 +31,13 @@ test("plans beat faster fallback, fallback sorts speed not last-good order", () 
   assert.deepEqual(
     orderPlanFirstSpeedFallback([mm, individual, glm, start], metrics, "tiers", now),
     [start, individual, mm, glm]
+  );
+});
+test("China ZCode plans stay ahead of speed-ranked fallbacks", () => {
+  const metrics = { byTarget: { [glm.executionKey]: metric(1), [mm.executionKey]: metric(2) } };
+  assert.deepEqual(
+    orderPlanFirstSpeedFallback([mm, cnIndividual, glm, cnStart], metrics, "china-tiers", now),
+    [cnStart, cnIndividual, glm, mm]
   );
 });
 test("no plan or disabled target is invented, account metrics remain isolated", () => {

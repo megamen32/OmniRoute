@@ -47,7 +47,7 @@ export function getPlanFallbackObservations(comboName: string): SpeedMetrics {
 }
 
 const counters = new Map<string, number>();
-const PLAN_ORDER = ["zcode-start", "zcode-individual"];
+const PLAN_ORDER = ["zcode-start", "zcode-individual", "zcode-cn-start", "zcode-cn-individual"];
 
 /** Opt-in only. Plans retain declared tiers; speed ranking never adds providers.
  * Missing/stale metrics get bounded exploration on an ordinary fallback request,
