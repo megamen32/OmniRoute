@@ -40,10 +40,7 @@ export function orderAutoSearchFallbacks<T extends { id: string }>(
 }
 
 /** Keep paid and opted-in subscription selection intact; prefer Keenable among free web providers. */
-export function compareSearchFallbacks(
-  a: { id: string; costPerQuery: number },
-  b: { id: string; costPerQuery: number }
-) {
+export function compareSearchFallbacks<T extends { id: string; costPerQuery: number }>(a: T, b: T) {
   return (
     a.costPerQuery - b.costPerQuery ||
     Number(b.id === "keenable-search") - Number(a.id === "keenable-search")
