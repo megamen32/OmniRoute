@@ -4,7 +4,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { z } from "zod";
 import type { ZcodeClientLike } from "../zcodeProtocol.ts";
-type Turn = { signal: AbortSignal; deadline: number };
+type Turn = { started?: number; signal: AbortSignal; deadline: number };
 
 // Bound awaited RPCs as well as the intervals between polls. Older injected
 // clients may ignore the signal, so the bridge also observes it locally.
@@ -60,14 +60,16 @@ type RecordValue = Record<string, unknown>;
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as RecordValue) : {};
 const list = (value: unknown): RecordValue[] => (Array.isArray(value) ? value.map(record) : []);
-const assistantUsage = (snapshot: unknown): RecordValue => {
+const lastAssistant = (snapshot: unknown) => {
   const messages = list(record(snapshot).messages);
-  const response = messages
+  return messages
     .filter(
       (message) => record(record(record(message).info).semantics).kind === "assistant_response"
     )
     .at(-1);
-  const info = record(record(response).info);
+};
+const assistantUsage = (response?: RecordValue): RecordValue => {
+  const info = record(response?.info);
   const tokens = record(info.tokens);
   const cache = record(tokens.cache);
   return {
@@ -190,6 +192,7 @@ async function leaseWorkspace(root: string, signal: AbortSignal): Promise<Worksp
 }
 
 type Run = {
+  lastResponseId?: string;
   client: ZcodeClientLike;
   sessionId: string;
   workspace: { workspacePath: string; workspaceIdentity: string };
@@ -255,7 +258,11 @@ export class NativeZcodeSessionBridge {
       controller.abort(new NativeSessionError("ZCode native session timed out", 504));
     try {
       controller.signal.throwIfAborted();
-      return await this.executeTurn(input, { signal: controller.signal, deadline });
+      return await this.executeTurn(input, {
+        started: Date.now(),
+        signal: controller.signal,
+        deadline,
+      });
     } finally {
       clearTimeout(timer);
       input.signal?.removeEventListener("abort", onAbort);
@@ -510,7 +517,7 @@ export class NativeZcodeSessionBridge {
     }));
     // The caller tool is already ready. Snapshot and usage are optional
     // projections with one shared budget, never another whole turn.
-    const usage = await this.readPendingUsage(run, turn);
+    const { usage, reasoning } = await this.readPendingUsage(run, turn);
     if (input.signal?.aborted) throw new NativeSessionError("ZCode request cancelled", 499);
     for (const key of Object.keys(run.reportedUsage))
       run.reportedUsage[key] += Number(usage[key] ?? 0);
@@ -519,6 +526,7 @@ export class NativeZcodeSessionBridge {
       {
         role: "assistant",
         content: "",
+        ...(reasoning ? { reasoning_content: reasoning } : {}),
         tool_calls: calls.map((call) => ({
           id: call.id,
           type: "function",
@@ -538,11 +546,12 @@ export class NativeZcodeSessionBridge {
       text: "",
       finishReason: "tool-calls",
       toolCalls: calls,
+      ...(reasoning ? { reasoning } : {}),
       usage,
     };
   }
 
-  private async readPendingUsage(run: Run, turn: Turn): Promise<RecordValue> {
+  private async readPendingUsage(run: Run, turn: Turn) {
     const statistics = new AbortController();
     const statisticsTurn: Turn = {
       signal: AbortSignal.any([turn.signal, statistics.signal]),
@@ -552,10 +561,11 @@ export class NativeZcodeSessionBridge {
       () => statistics.abort(new Error("ZCode usage snapshot timed out")),
       Math.max(1, statisticsTurn.deadline - Date.now())
     );
-    let usage = assistantUsage(undefined);
+    let usage = assistantUsage();
+    let reasoning = "";
     try {
       try {
-        usage = assistantUsage(
+        const snapshot = record(
           await call(
             run.client,
             "zcode-agent",
@@ -564,6 +574,32 @@ export class NativeZcodeSessionBridge {
             statisticsTurn
           )
         );
+        const response = lastAssistant(snapshot);
+        usage = assistantUsage(response);
+        const info = record(response?.info);
+        const id = typeof info.messageId === "string" ? info.messageId : "";
+        const created = record(info.time).created;
+        const fresh =
+          typeof created === "number"
+            ? created >= (turn.started ?? 0)
+            : run.lastResponseId === undefined;
+        const parts = list(response?.parts);
+        const active = new Set(
+          list(record(snapshot.projection).activeToolCalls)
+            .filter((t) => t.status === "running" || t.status === "pending")
+            .map((t) => t.toolCallId)
+        );
+        const matches = active.size
+          ? parts.some(
+              (p) => p.type === "tool" && typeof p.callId === "string" && active.has(p.callId)
+            )
+          : info.finish === "tool-calls";
+        if (fresh && id !== run.lastResponseId && matches)
+          reasoning = parts
+            .filter((p) => p.type === "reasoning" && typeof p.text === "string")
+            .map((p) => p.text)
+            .join("\n\n");
+        run.lastResponseId = id || run.lastResponseId || "";
       } catch {
         // A stalled message projection must not hold the caller tool.
       }
@@ -612,7 +648,7 @@ export class NativeZcodeSessionBridge {
     } finally {
       clearTimeout(statisticsTimer);
     }
-    return usage;
+    return { usage, reasoning };
   }
 
   private createRelay(token: string, names: Map<string, Tool>, getRun: () => Run): Server {

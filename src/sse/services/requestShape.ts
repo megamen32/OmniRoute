@@ -1,3 +1,5 @@
+import { ZCODE_PROVIDERS } from "../../shared/constants/zcodeProviders.ts";
+
 /**
  * Request-shape rejections: an upstream 4xx that describes the SHAPE of this request
  * (schema mismatch / unsupported argument), not the health of the account.
@@ -7,11 +9,10 @@
  */
 
 const REQUEST_SHAPE_ERROR_RE =
-  /failed to deserialize the json body|unknown variant `|missing field `|argument not supported|unknown content type|invalid request content/i;
+  /failed to deserialize the json body|unknown variant `|missing field `|argument not supported|unknown content type|invalid request content|native zcode sessions currently require text messages|zcode coding plan model .* is not supported or not enabled in the native provider registry/i;
 
 /** xAI reports auth/quota as 401/403/429 — its 400/422 are always about the request body. */
 const REQUEST_SHAPE_ALL_4XX_PROVIDERS = new Set(["xai", "xai-oauth", "xao"]);
-
 /**
  * - xAI family: every 400/422 is a request-shape error.
  * - Any other provider: only a 422 whose body is a deserialization/schema message
@@ -25,6 +26,9 @@ export function isRequestShapeError(
   const code = Number(status);
   if (code !== 400 && code !== 422) return false;
   if (provider && REQUEST_SHAPE_ALL_4XX_PROVIDERS.has(provider)) return true;
+  if (provider && ZCODE_PROVIDERS.has(provider)) {
+    return REQUEST_SHAPE_ERROR_RE.test(typeof errorText === "string" ? errorText : "");
+  }
   if (code !== 422) return false;
   return REQUEST_SHAPE_ERROR_RE.test(typeof errorText === "string" ? errorText : "");
 }

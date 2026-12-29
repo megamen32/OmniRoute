@@ -1,3 +1,4 @@
+import { recordPlanFallbackObservation } from "./planFirstSpeedFallback.ts";
 /**
  * Retry loop for a combo target that already passed pre-dispatch gates.
  * Lift-as-is from combo.ts:1533–2616. Classify helpers live in
@@ -380,6 +381,7 @@ export async function executeTargetAttempt(
       effectiveComboStrategy: deps.strategy,
       failoverBeforeRetry: deps.config.failoverBeforeRetry,
     };
+    const speedAttemptStartedAt = Date.now();
     const result = await dispatchHeldReasoning(
       opts,
       markCheckpointResumeBody(opts, attemptBody, dispatchTarget),
@@ -393,9 +395,22 @@ export async function executeTargetAttempt(
     }
 
     // Success — validate response quality before returning
+    const recordSpeedOutcome = (success: boolean) => {
+      if (deps.config.planFirstSpeedFallback === true) {
+        recordPlanFallbackObservation(
+          deps.combo.name,
+          target.executionKey,
+          Date.now() - speedAttemptStartedAt,
+          success
+        );
+      }
+    };
+    if (!result.ok) recordSpeedOutcome(false);
+
     if (result.ok) {
       // #18460 follow-up — a cut buffered stream is a retryable attempt failure.
       if (isTruncatedComboAttempt(result, deps, protectedPriorityTarget)) {
+        recordSpeedOutcome(false);
         recordTruncatedStreamAttempt({
           result,
           modelStr,
@@ -449,6 +464,7 @@ export async function executeTargetAttempt(
         return null;
       }
       if (!quality.valid) {
+        recordSpeedOutcome(false);
         releaseRejectedQualityResponse(qualityClone, result);
         deps.log.warn(
           "COMBO",
@@ -624,6 +640,7 @@ export async function executeTargetAttempt(
         }
       }
 
+      recordSpeedOutcome(true);
       const latencyMs = Date.now() - deps.startTime;
       emit("combo.target.succeeded", {
         comboName: deps.combo.name,

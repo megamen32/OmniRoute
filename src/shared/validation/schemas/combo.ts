@@ -304,6 +304,7 @@ export const comboRuntimeConfigSchema = z
     connectionAwareExpansion: z.boolean().optional(),
     connectionAwareExpansionMaxPerTarget: z.coerce.number().int().min(1).max(64).optional(),
     shadowRouting: shadowRoutingSchema.optional(),
+    planFirstSpeedFallback: z.boolean().optional(),
     evalRouting: evalRoutingSchema.optional(),
     // Fusion strategy (open-sse/services/fusion.ts): the panel is the combo's
     // targets; `judgeModel` synthesizes the final answer (defaults to the first
