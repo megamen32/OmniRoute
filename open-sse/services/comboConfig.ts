@@ -216,6 +216,8 @@ const DEFAULT_COMBO_CONFIG = {
   // Connection-aware expansion for group-B combo strategies is opt-in.
   connectionAwareExpansion: false,
   connectionAwareExpansionMaxPerTarget: 8,
+  // Enforce request-sized context fit only when an operator opts in.
+  strictRequestContextRouting: false,
   // Context window requirements for combo target filtering/sorting (undefined by
   // default — declared here so resolveComboSetupConfig's inferred return type
   // includes the key; combo.ts reads config.contextRequirements).

@@ -427,6 +427,10 @@ budget before each planner or executor dispatch. Enable it explicitly:
 
 These are serialized JSON character budgets selected by the operator, not token
 context windows or guaranteed upstream limits. Exact model IDs override the default.
+Priority combos may opt into `config.strictRequestContextRouting: true` to keep
+the declared order among targets that can fit the estimated input plus output
+reserve. Unknown context windows are skipped, and if none fit, the request fails
+before dispatch. The default is `false`, preserving existing advisory fallback.
 Above the threshold, compaction removes identical tool definitions, trims oversized
 tool evidence with a digest, and removes old complete history groups toward the target
 ratio. It retains system/developer instructions, the latest user request, the last

@@ -59,6 +59,7 @@ import {
 } from "./comboStructure.ts";
 import { resolveOutputLimitPolicy } from "./outputLimitPolicy.ts";
 import { applyContextRequirements } from "./contextRequirements.ts";
+import { filterTargetsByStrictRequestContext } from "./strictRequestContext.ts";
 import { recordComboFailure } from "./failureTracker.ts";
 import { scopeHandoffSessionId } from "./handoffSessionScope.ts";
 import {
@@ -742,6 +743,37 @@ async function applyContinuityFilters(
   orderedTargets = applyTargetFilter(orderedTargets, contextTargets, jevOwnsOrder);
   if (orderedTargets.length === 0 && preContextTargets.length > 0) {
     return { earlyResponse: buildContextExhaustionResponse(deps, preContextTargets) };
+  }
+  if (config.strictRequestContextRouting === true) {
+    const strict = filterTargetsByStrictRequestContext(
+      orderedTargets,
+      body,
+      log,
+      resolveOutputLimitPolicy(config, settings, deps.sourceFormat).outputLimitAdvisory === true
+    );
+    orderedTargets = strict.targets;
+    if (orderedTargets.length === 0 && preContextTargets.length > 0) {
+      recordContinuityFilterFailure(deps);
+      return {
+        earlyResponse: errorResponseWithComboDiagnostics(
+          400,
+          `No model in combo ${combo.name} has a confirmed context window sufficient for the request (estimated input ${strict.estimatedInputTokens} tokens).`,
+          {
+            poolSize: preContextTargets.length,
+            attempted: 0,
+            excluded: preContextTargets.map((target) => ({
+              provider: target.provider,
+              model: target.modelStr,
+              reason: "context_window_insufficient_or_unknown",
+            })),
+            attemptOrder: [],
+            terminalReason: "context_length_exceeded",
+            recovery: buildRecoveryHint("no_executable_targets"),
+          },
+          { code: "context_length_exceeded", type: "invalid_request_error" }
+        ),
+      };
+    }
   }
   return { orderedTargets, sticky, compatRejectedTargets };
 }
