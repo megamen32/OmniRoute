@@ -75,6 +75,12 @@ export function imageUrlToText(value: unknown): string {
   return toString(record.url);
 }
 
+/** Chat Completions only accepts auto|low|high; Responses additionally accepts original. */
+export function normalizeChatImageDetail(value: unknown): string | undefined {
+  if (value === "original") return "high";
+  return value === "auto" || value === "low" || value === "high" ? value : undefined;
+}
+
 const CODEX_MAX_EFFORT_MODEL_PATTERN =
   /^(?:gpt-5\.6-(?:sol|terra|luna)|gpt-6(?:\.1)?-(?:astra|sol|terra|luna))(?:-(?:none|low|medium|high|xhigh|max|ultra))?$/;
 const KIRO_GPT_5_6_MODEL_PATTERN =
