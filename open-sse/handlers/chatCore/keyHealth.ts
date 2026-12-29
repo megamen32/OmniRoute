@@ -168,6 +168,18 @@ export function recordKeyHealthStatus(
     if (hasPerModelQuota(provider429)) {
       return;
     }
+    // Z-code tariff isolation (handoff 05-astra-plan.md, step 3): a 429 on a
+    // Z-code route is a per-tariff signal, not a per-key one — the same OAuth
+    // credential serves Start and Individual, so cooling the key would block
+    // the other tariff. The tariff-scoped model lock (auth.ts
+    // markAccountUnavailable) already scopes the failure.
+    if (
+      provider429 === "zcode" ||
+      provider429 === "zcode-start" ||
+      provider429 === "zcode-individual"
+    ) {
+      return;
+    }
     const cooldownMs = retryAfterMs && retryAfterMs > 0 ? retryAfterMs : DEFAULT_KEY_COOLDOWN_MS;
     const updatedHealth = recordKeyCooldown(connId, currentKeyId, cooldownMs);
     log?.warn?.(

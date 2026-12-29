@@ -2922,6 +2922,58 @@ export async function markAccountUnavailable(
       );
       return { shouldFallback: true, cooldownMs: connectionCooldownMs };
     }
+    // Z-code tariff isolation (handoff 05-astra-plan.md, step 3): a temporary
+    // 429 rate/quota rejection on a Z-code OAuth connection applies to the
+    // failing (route provider, connection, model) tuple only. Start
+    // (`zcode-start`) and Individual (`zcode-individual`) are separate tariff
+    // identities over the same stored OAuth connection — a connection-wide
+    // cooldown written by one tariff's 429 blocks the other before its own
+    // model lock is ever consulted. Terminal connections and real
+    // connection-scoped quota rules keep their existing paths (the terminal
+    // guard above; the agentrouter/egress branches never match Z-code
+    // routes). Non-429, terminal/auth failures, and the disableCooling opt-out
+    // still follow the generic path below.
+    const isZcodeTariffRoute =
+      provider === "zcode" ||
+      provider === "zcode-start" ||
+      provider === "zcode-individual";
+    if (
+      isZcodeTariffRoute &&
+      status === 429 &&
+      (fallbackResult.reason === RateLimitReason.QUOTA_EXHAUSTED ||
+        fallbackResult.reason === RateLimitReason.RATE_LIMIT_EXCEEDED) &&
+      !fallbackResult.permanent &&
+      !fallbackResult.creditsExhausted &&
+      !disableCooling &&
+      model?.trim() &&
+      (await getProviderConnectionById(connectionId))?.authType === "oauth"
+    ) {
+      const modelCooldownMs =
+        fallbackResult.cooldownMs > 0 ? fallbackResult.cooldownMs : COOLDOWN_MS.rateLimit;
+      if (modelCooldownMs > 0) {
+        lockExactModel(provider, connectionId, model, fallbackResult.reason, modelCooldownMs);
+      }
+      await updateProviderConnection(connectionId, {
+        lastErrorType: fallbackResult.reason || RateLimitReason.QUOTA_EXHAUSTED,
+        lastError: "Tariff-scoped rate limit on " + provider + ":" + model,
+        lastErrorAt: new Date().toISOString(),
+        errorCode: status,
+      });
+      log.info(
+        "AUTH",
+        "Tariff-scoped model lock for " +
+          provider +
+          ":" +
+          connectionId.slice(0, 8) +
+          ":" +
+          model +
+          " — " +
+          Math.ceil(modelCooldownMs / 1000) +
+          "s (no connection-wide cooldown)"
+      );
+      return { shouldFallback: true, cooldownMs: modelCooldownMs };
+    }
+
 
     const isNvidiaModelGone = provider === "nvidia" && status === 410;
     const modelLockoutOptions = { maxCooldownMs: effectiveProviderProfile?.maxCooldownMs };
