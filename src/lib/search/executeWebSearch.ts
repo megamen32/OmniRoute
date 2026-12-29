@@ -4,7 +4,10 @@ import { getProviderCredentials } from "@/sse/services/auth";
 import { searchKeyLockModel } from "@omniroute/open-sse/handlers/search/borrowedKeyLock.ts";
 import { isCredentialDiagnosticSentinel } from "@/sse/services/credentialSentinel";
 import { isModelLocked } from "@omniroute/open-sse/services/accountFallback.ts";
-import { orderAutoSearchFallbacks } from "@/lib/search/codexSearchAutoFallback";
+import {
+  compareSearchFallbacks,
+  orderAutoSearchFallbacks,
+} from "@/lib/search/codexSearchAutoFallback";
 import { recordSearchUsageCost } from "@omniroute/open-sse/handlers/search/reportedCost.ts";
 import * as defaultLog from "@/sse/utils/logger";
 import {
@@ -250,7 +253,7 @@ export async function executeWebSearch(
         Object.values(SEARCH_PROVIDERS)
           .filter((provider) => provider.fallbackOnly && supportsSearchType(provider, searchType))
           .filter(isAllowed),
-        (a, b) => a.costPerQuery - b.costPerQuery
+        compareSearchFallbacks
       );
 
       for (const fallbackProvider of fallbackProviders) {
@@ -259,7 +262,9 @@ export async function executeWebSearch(
           credentials = {};
           break;
         }
-        const fallbackCredentials = await resolveSearchCredentials(fallbackProvider.id);
+        const fallbackCredentials =
+          (await resolveSearchCredentials(fallbackProvider.id)) ??
+          (fallbackProvider.id === "keenable-search" ? {} : null);
         if (fallbackCredentials) {
           credentials = fallbackCredentials;
           break;

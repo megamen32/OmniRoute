@@ -70,6 +70,7 @@ async function stub<T>(
     const url = String(input);
     calls.push(url);
     if (url === "https://chatgpt.com/backend-api/codex/responses") return new Response(fixture);
+    if (url.includes("keenable.ai")) return Response.json({ results: [] });
     if (url.includes("duckduckgo.com")) return new Response("<html></html>");
     if (url.includes("api.search.brave.com")) {
       if (options.braveFails) return new Response("upstream down", { status: 500 });
@@ -84,22 +85,22 @@ async function stub<T>(
   }
 }
 
-test("without Codex credentials last-resort search still uses DuckDuckGo", async () => {
+test("without Codex credentials last-resort search still uses Keenable", async () => {
   await stub(async (calls) => {
     const response = await request();
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).provider, "duckduckgo-free");
-    assert.ok(calls.length > 0 && calls.every((url) => url.includes("duckduckgo.com")));
+    assert.equal((await response.json()).provider, "keenable-search");
+    assert.ok(calls.length > 0 && calls.every((url) => url.includes("keenable.ai")));
   });
 });
 
-test("flag off (default): a usable Codex connection is never auto-selected, DuckDuckGo answers", async () => {
+test("flag off (default): a usable Codex connection is never auto-selected, Keenable answers", async () => {
   await seedCodex();
   await stub(async (calls) => {
     const response = await request();
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).provider, "duckduckgo-free");
-    assert.ok(calls.length > 0 && calls.every((url) => url.includes("duckduckgo.com")));
+    assert.equal((await response.json()).provider, "keenable-search");
+    assert.ok(calls.length > 0 && calls.every((url) => url.includes("keenable.ai")));
   });
 });
 
@@ -107,7 +108,7 @@ test("flag off (default): chat/MCP execution mirror never auto-selects Codex", a
   await seedCodex();
   await stub(async (calls) => {
     const result = await executeWebSearch({ query: `mirror codex flag off ${sequence++}` });
-    assert.equal(result.data.provider, "duckduckgo-free");
+    assert.equal(result.data.provider, "keenable-search");
     assert.ok(!calls.includes("https://chatgpt.com/backend-api/codex/responses"));
   });
 });
@@ -178,7 +179,7 @@ test("flag on: a usable Codex OAuth connection is the last resort ahead of DuckD
   });
 });
 
-test("connection scope excluding Codex allows DuckDuckGo only with the existing noauth opt-in", async () => {
+test("connection scope excluding Codex allows Keenable only with the existing noauth opt-in", async () => {
   await seedCodex();
   const key = await apiKeys.createApiKey("codex-search-excluded", "codex-search-machine", [], {
     allowedConnections: ["noauth"],
@@ -186,8 +187,8 @@ test("connection scope excluding Codex allows DuckDuckGo only with the existing 
   await stub(async (calls) => {
     const response = await request({}, key.key as string);
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).provider, "duckduckgo-free");
-    assert.ok(calls.every((url) => url.includes("duckduckgo.com")));
+    assert.equal((await response.json()).provider, "keenable-search");
+    assert.ok(calls.every((url) => url.includes("keenable.ai")));
   });
   const deniedKey = await apiKeys.createApiKey(
     "codex-search-no-keyless",
@@ -236,8 +237,8 @@ test("flag on: blocked codex-search is still not auto-selected", async () => {
     await stub(async (calls) => {
       const response = await request();
       assert.equal(response.status, 200);
-      assert.equal((await response.json()).provider, "duckduckgo-free");
-      assert.ok(calls.every((url) => url.includes("duckduckgo.com")));
+      assert.equal((await response.json()).provider, "keenable-search");
+      assert.ok(calls.every((url) => url.includes("keenable.ai")));
     });
   } finally {
     await settings.updateSettings({ blockedProviders: [] });

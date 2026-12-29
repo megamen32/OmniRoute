@@ -484,11 +484,8 @@ test("v1 search POST preserves stored SearXNG baseUrl for authless providers", a
   }
 });
 
-test("v1 search POST falls back to duckduckgo-free when no provider is configured (#11097)", async () => {
-  // Contract changed by PR #11097 ("fix(search): fall back to duckduckgo-free when
-  // no search provider is configured"): zero-credential /v1/search no longer returns
-  // 400 — it promotes the fallback-only duckduckgo-free provider so out-of-the-box
-  // search works. This test pins the NEW contract.
+test("v1 search POST uses public Keenable first and DuckDuckGo on failure", async () => {
+  const calls: string[] = [];
   const originalFetch = globalThis.fetch;
   let capturedUrl = "";
 
@@ -500,6 +497,8 @@ test("v1 search POST falls back to duckduckgo-free when no provider is configure
   </body></html>`;
 
   globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("keenable.ai")) return new Response("Unavailable", { status: 503 });
     capturedUrl = String(url);
     return new Response(liteHtml, { status: 200, headers: { "content-type": "text/html" } });
   };
@@ -517,6 +516,7 @@ test("v1 search POST falls back to duckduckgo-free when no provider is configure
     );
     const body = (await response.json()) as any;
 
+    assert.equal(calls[0], "https://api.keenable.ai/v1/search/public");
     assert.equal(response.status, 200);
     assert.equal(
       capturedUrl,
