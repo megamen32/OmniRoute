@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: ZCode image patch changes only the native user-content schema and fails closed on drift
+ok 1 - ZCode image patch changes only the native user-content schema and fails closed on drift
+  ---
+  duration_ms: 1.699239
+  type: 'test'
+  ...
+# Subtest: ZCode numeric guard: generated text in a finish record is no longer a business error
+ok 2 - ZCode numeric guard: generated text in a finish record is no longer a business error
+  ---
+  duration_ms: 1.634827
+  type: 'test'
+  ...
+# Subtest: ZCode numeric guard: real numeric provider failure codes still raise
+ok 3 - ZCode numeric guard: real numeric provider failure codes still raise
+  ---
+  duration_ms: 2.399808
+  type: 'test'
+  ...
+# Subtest: ZCode numeric guard: explicit failure markers still raise without a numeric code
+ok 4 - ZCode numeric guard: explicit failure markers still raise without a numeric code
+  ---
+  duration_ms: 2.281843
+  type: 'test'
+  ...
+# Subtest: ZCode numeric patch step applies exactly once and fails closed on drift
+ok 5 - ZCode numeric patch step applies exactly once and fails closed on drift
+  ---
+  duration_ms: 0.208173
+  type: 'test'
+  ...
+# Subtest: ZCode patch pipeline keeps both versioned steps in order
+ok 6 - ZCode patch pipeline keeps both versioned steps in order
+  ---
+  duration_ms: 1.537762
+  type: 'test'
+  ...
+# Subtest: ZCode protocol performs hello handshake and exchanges fragmented framed RPC
+ok 7 - ZCode protocol performs hello handshake and exchanges fragmented framed RPC
+  ---
+  duration_ms: 57.5712
+  type: 'test'
+  ...
+# Subtest: shouldUseShellForZcodeCommand returns true on win32 for a .cmd shim
+ok 8 - shouldUseShellForZcodeCommand returns true on win32 for a .cmd shim
+  ---
+  duration_ms: 1.079956
+  type: 'test'
+  ...
+# Subtest: shouldUseShellForZcodeCommand returns true on win32 for a .bat shim
+ok 9 - shouldUseShellForZcodeCommand returns true on win32 for a .bat shim
+  ---
+  duration_ms: 0.221842
+  type: 'test'
+  ...
+# Subtest: shouldUseShellForZcodeCommand stays false on win32 for the bundled node runtime path
+ok 10 - shouldUseShellForZcodeCommand stays false on win32 for the bundled node runtime path
+  ---
+  duration_ms: 0.149733
+  type: 'test'
+  ...
+# Subtest: shouldUseShellForZcodeCommand returns false on linux even for a .cmd-named command
+ok 11 - shouldUseShellForZcodeCommand returns false on linux even for a .cmd-named command
+  ---
+  duration_ms: 0.143123
+  type: 'test'
+  ...
+# Subtest: shouldUseShellForZcodeCommand returns false on darwin for the plain zcode binary
+ok 12 - shouldUseShellForZcodeCommand returns false on darwin for the plain zcode binary
+  ---
+  duration_ms: 0.159917
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 526.22887

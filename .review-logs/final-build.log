@@ -1,0 +1,25 @@
+
+> omniroute@3.8.53 prebuild:fast
+> npm run check:native-deps
+
+
+> omniroute@3.8.53 check:native-deps
+> node scripts/check/check-native-deps.mjs
+
+[check-native-deps] OK — all 32 externalised packages resolve (8 optional deps checked).
+
+> omniroute@3.8.53 build:fast
+> cross-env OMNIROUTE_SKIP_STANDALONE=1 node scripts/build/build-next-isolated.mjs
+
+▲ Next.js 16.4.2 (webpack)
+[MDX] generated files in 44.473119999999994ms
+✓ Running next.config.mjs took 412ms
+- Experiments (use with caution):
+  · optimizePackageImports
+  · proxyClientMaxBodySize: "512mb"
+  · proxyTimeout: 600000
+  · serverActions
+  ✓ webpackBuildWorker
+  ✓ webpackMemoryOptimizations
+
+  Creating an optimized production build ...

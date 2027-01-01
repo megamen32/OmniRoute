@@ -1,0 +1,505 @@
+TAP version 13
+# Subtest: plans beat faster fallback, fallback sorts speed not last-good order
+ok 1 - plans beat faster fallback, fallback sorts speed not last-good order
+  ---
+  duration_ms: 2.499552
+  type: 'test'
+  ...
+# Subtest: no plan or disabled target is invented, account metrics remain isolated
+ok 2 - no plan or disabled target is invented, account metrics remain isolated
+  ---
+  duration_ms: 0.208146
+  type: 'test'
+  ...
+# Subtest: stale metrics do not pin, bounded ordinary-request exploration has no extra target
+ok 3 - stale metrics do not pin, bounded ordinary-request exploration has no extra target
+  ---
+  duration_ms: 0.642597
+  type: 'test'
+  ...
+# Subtest: low-success and invalid or future observations cannot win on fast errors
+ok 4 - low-success and invalid or future observations cannot win on fast errors
+  ---
+  duration_ms: 0.174239
+  type: 'test'
+  ...
+# Subtest: recent target observations decay and reset after staleness
+ok 5 - recent target observations decay and reset after staleness
+  ---
+  duration_ms: 4.427337
+  type: 'test'
+  ...
+# Subtest: expired auth suppresses repeats and admits one recovery probe
+ok 6 - expired auth suppresses repeats and admits one recovery probe
+  ---
+  duration_ms: 0.996393
+  type: 'test'
+  ...
+# Subtest: failed/cancelled recovery is released with bounded retry, not stuck or storming
+ok 7 - failed/cancelled recovery is released with bounded retry, not stuck or storming
+  ---
+  duration_ms: 0.171158
+  type: 'test'
+  ...
+# Subtest: transient status on fresh auth does not invent an auth lockout
+ok 8 - transient status on fresh auth does not invent an auth lockout
+  ---
+  duration_ms: 0.154222
+  type: 'test'
+  ...
+# [DB] Driver: better-sqlite3 | file: /tmp/omniroute-zcode-resilience-YODxiW/storage.sqlite
+# [DB] Added provider_connections.last_ping_at column
+# [DB] Added provider_connections.last_pinged_reset_key column
+# [DB] Added usage_history.combo_strategy column
+# [DB] Added call_logs.video_content_removed column
+# [DB] Added call_logs.ttft_ms column
+# [DB] Added call_logs.model_pinned column
+# [DB] Added call_logs.session_tag column
+# [DB] Added call_logs.reasoning_duration_ms column
+# [DB] Added call_logs.reasoning_effort_requested column
+# [DB] Added call_logs.reasoning_effort_upstream column
+# [DB] Added call_logs.reasoning_encrypted column
+# [DB] Added call_logs.has_content column
+# [DB] Added call_logs.usage_provenance column
+# [DB] Added call_logs.resilience_actions column
+# [DB] Changing cache_size from 65536KB to 16384KB
+# [DB] cache_size changed to 16384KB
+# [DB] auto_vacuum drift detected (configured=INCREMENTAL, live=NONE); scheduling reconcile on the next vacuum-scheduler run
+# [DB] SQLite database ready: /tmp/omniroute-zcode-resilience-YODxiW/storage.sqlite (DATA_DIR=/tmp/omniroute-zcode-resilience-YODxiW, SQLITE_FILE=/tmp/omniroute-zcode-resilience-YODxiW/storage.sqlite)
+# Subtest: ZCode native weekly/monthly quota refusal becomes a typed 429
+ok 9 - ZCode native weekly/monthly quota refusal becomes a typed 429
+  ---
+  duration_ms: 1981.925515
+  type: 'test'
+  ...
+# Subtest: ZCode UNKNOWN_ERROR envelope retains the exact native quota
+ok 10 - ZCode UNKNOWN_ERROR envelope retains the exact native quota
+  ---
+  duration_ms: 13.555853
+  type: 'test'
+  ...
+# Subtest: ZCode does not relabel unrelated failure ZCode Protocol runtime stopping
+ok 11 - ZCode does not relabel unrelated failure ZCode Protocol runtime stopping
+  ---
+  duration_ms: 4.001879
+  type: 'test'
+  ...
+# Subtest: ZCode does not relabel unrelated failure HTTP 502 network failure
+ok 12 - ZCode does not relabel unrelated failure HTTP 502 network failure
+  ---
+  duration_ms: 2.29434
+  type: 'test'
+  ...
+# Subtest: ZCode does not relabel unrelated failure HTTP 401 authentication failed
+ok 13 - ZCode does not relabel unrelated failure HTTP 401 authentication failed
+  ---
+  duration_ms: 3.114941
+  type: 'test'
+  ...
+# Subtest: ZCode does not relabel unrelated failure [1310][Temporary rate limit]
+ok 14 - ZCode does not relabel unrelated failure [1310][Temporary rate limit]
+  ---
+  duration_ms: 2.742079
+  type: 'test'
+  ...
+# Subtest: ZCode does not relabel unrelated failure user said [1310][Weekly/Monthly Limit Exhausted] in a previous turn
+ok 15 - ZCode does not relabel unrelated failure user said [1310][Weekly/Monthly Limit Exhausted] in a previous turn
+  ---
+  duration_ms: 4.734058
+  type: 'test'
+  ...
+# Subtest: ZCode quota text before model inference is not a trusted quota terminal
+ok 16 - ZCode quota text before model inference is not a trusted quota terminal
+  ---
+  duration_ms: 8.573082
+  type: 'test'
+  ...
+# Subtest: ZCode foreign provider quota text is not Coding Plan quota evidence
+ok 17 - ZCode foreign provider quota text is not Coding Plan quota evidence
+  ---
+  duration_ms: 7.61603
+  type: 'test'
+  ...
+# Subtest: ZCode contradictory native evidence remains nonquota {"code":"AUTH_ERROR"}
+ok 18 - ZCode contradictory native evidence remains nonquota {"code":"AUTH_ERROR"}
+  ---
+  duration_ms: 7.970873
+  type: 'test'
+  ...
+# Subtest: ZCode contradictory native evidence remains nonquota {"code":"ECONNRESET"}
+ok 19 - ZCode contradictory native evidence remains nonquota {"code":"ECONNRESET"}
+  ---
+  duration_ms: 7.231126
+  type: 'test'
+  ...
+# Subtest: ZCode contradictory native evidence remains nonquota {"data":{"status":401}}
+ok 20 - ZCode contradictory native evidence remains nonquota {"data":{"status":401}}
+  ---
+  duration_ms: 6.198507
+  type: 'test'
+  ...
+# Subtest: ZCode contradictory native evidence remains nonquota {"data":{"statusCode":502}}
+ok 21 - ZCode contradictory native evidence remains nonquota {"data":{"statusCode":502}}
+  ---
+  duration_ms: 5.684341
+  type: 'test'
+  ...
+# Subtest: ZCode aborted exact quota remains cancellation
+ok 22 - ZCode aborted exact quota remains cancellation
+  ---
+  duration_ms: 6.960996
+  type: 'test'
+  ...
+# Subtest: ZCode cancelled model request stays 502 and is tagged request-scoped
+ok 23 - ZCode cancelled model request stays 502 and is tagged request-scoped
+  ---
+  duration_ms: 2.183617
+  type: 'test'
+  ...
+# Subtest: ZCode structured cancellation is tagged request-scoped {"code":"model_request_cancelled"}
+ok 24 - ZCode structured cancellation is tagged request-scoped {"code":"model_request_cancelled"}
+  ---
+  duration_ms: 1.512509
+  type: 'test'
+  ...
+# Subtest: ZCode structured cancellation is tagged request-scoped {"code":"MODEL_REQUEST_CANCELLED"}
+ok 25 - ZCode structured cancellation is tagged request-scoped {"code":"MODEL_REQUEST_CANCELLED"}
+  ---
+  duration_ms: 1.425719
+  type: 'test'
+  ...
+# Subtest: ZCode structured cancellation is tagged request-scoped {"data":{"code":"model_request_cancelled","message":"Model request was cancelled."}}
+ok 26 - ZCode structured cancellation is tagged request-scoped {"data":{"code":"model_request_cancelled","message":"Model request was cancelled."}}
+  ---
+  duration_ms: 1.543048
+  type: 'test'
+  ...
+# Subtest: ZCode near-miss wording is not a cancellation: Request was cancelled.
+ok 27 - ZCode near-miss wording is not a cancellation: Request was cancelled.
+  ---
+  duration_ms: 1.751968
+  type: 'test'
+  ...
+# Subtest: ZCode near-miss wording is not a cancellation: ZCode RPC request canceled
+ok 28 - ZCode near-miss wording is not a cancellation: ZCode RPC request canceled
+  ---
+  duration_ms: 1.93713
+  type: 'test'
+  ...
+# Subtest: ZCode near-miss wording is not a cancellation: upstream cancelled the stream after 200 OK
+ok 29 - ZCode near-miss wording is not a cancellation: upstream cancelled the stream after 200 OK
+  ---
+  duration_ms: 2.500286
+  type: 'test'
+  ...
+# Subtest: ZCode executor: a failure during shutdown drain is answered 499, not 502
+ok 30 - ZCode executor: a failure during shutdown drain is answered 499, not 502
+  ---
+  duration_ms: 1.969049
+  type: 'test'
+  ...
+# Subtest: ZCode executor: the same failure outside a drain is still 502
+ok 31 - ZCode executor: the same failure outside a drain is still 502
+  ---
+  duration_ms: 3.476909
+  type: 'test'
+  ...
+# Subtest: ZCode executor: the drain verdict is not latched — it follows the live flag
+ok 32 - ZCode executor: the drain verdict is not latched — it follows the live flag
+  ---
+  duration_ms: 3.594795
+  type: 'test'
+  ...
+# [DB] SQLite WAL checkpoint completed (TRUNCATE)
+# [DB] Driver: better-sqlite3 | file: /tmp/omniroute-zcode-0KjbuQ/storage.sqlite
+# [DB] Added provider_connections.last_ping_at column
+# [DB] Added provider_connections.last_pinged_reset_key column
+# [DB] Added usage_history.combo_strategy column
+# [DB] Added call_logs.video_content_removed column
+# [DB] Added call_logs.ttft_ms column
+# [DB] Added call_logs.model_pinned column
+# [DB] Added call_logs.session_tag column
+# [DB] Added call_logs.reasoning_duration_ms column
+# [DB] Added call_logs.reasoning_effort_requested column
+# [DB] Added call_logs.reasoning_effort_upstream column
+# [DB] Added call_logs.reasoning_encrypted column
+# [DB] Added call_logs.has_content column
+# [DB] Added call_logs.usage_provenance column
+# [DB] Added call_logs.resilience_actions column
+# [DB] Changing cache_size from 65536KB to 16384KB
+# [DB] cache_size changed to 16384KB
+# [DB] auto_vacuum drift detected (configured=INCREMENTAL, live=NONE); scheduling reconcile on the next vacuum-scheduler run
+# [DB] SQLite database ready: /tmp/omniroute-zcode-0KjbuQ/storage.sqlite (DATA_DIR=/tmp/omniroute-zcode-0KjbuQ, SQLITE_FILE=/tmp/omniroute-zcode-0KjbuQ/storage.sqlite)
+# Subtest: ZCode waits for the signed-in provider to finish native registry hydration
+ok 33 - ZCode waits for the signed-in provider to finish native registry hydration
+  ---
+  duration_ms: 2282.643057
+  type: 'test'
+  ...
+# Subtest: ZCode resolves the native bounded maxOutputTokens from the model option spec
+ok 34 - ZCode resolves the native bounded maxOutputTokens from the model option spec
+  ---
+  duration_ms: 3.694621
+  type: 'test'
+  ...
+# Subtest: ZCode always sends native-valid maxOutputTokens even when the caller omits a token limit
+ok 35 - ZCode always sends native-valid maxOutputTokens even when the caller omits a token limit
+  ---
+  duration_ms: 2.069501
+  type: 'test'
+  ...
+# Subtest: ZCode clamps caller token limits into the native model option range
+ok 36 - ZCode clamps caller token limits into the native model option range
+  ---
+  duration_ms: 1.706505
+  type: 'test'
+  ...
+# Subtest: ZCode selects exact Coding Plan profiles without implicit fallback
+ok 37 - ZCode selects exact Coding Plan profiles without implicit fallback
+  ---
+  duration_ms: 1.030525
+  type: 'test'
+  ...
+# Subtest: ZCode accepts GLM Coding Plan models and rejects unsafe/unknown ids
+ok 38 - ZCode accepts GLM Coding Plan models and rejects unsafe/unknown ids
+  ---
+  duration_ms: 0.709013
+  type: 'test'
+  ...
+# Subtest: ZCode uses native model inference and returns an OpenAI chat completion
+ok 39 - ZCode uses native model inference and returns an OpenAI chat completion
+  ---
+  duration_ms: 65.520904
+  type: 'test'
+  ...
+# Subtest: ZCode buffers the model completion into OpenAI SSE when stream=true
+ok 40 - ZCode buffers the model completion into OpenAI SSE when stream=true
+  ---
+  duration_ms: 60.348722
+  type: 'test'
+  ...
+# Subtest: ZCode forwards structured caller tools and tool results without native session execution
+ok 41 - ZCode forwards structured caller tools and tool results without native session execution
+  ---
+  duration_ms: 113.993195
+  type: 'test'
+  ...
+# Subtest: ZCode keeps model errors as HTTP errors rather than empty success streams
+ok 42 - ZCode keeps model errors as HTTP errors rather than empty success streams
+  ---
+  duration_ms: 22.483306
+  type: 'test'
+  ...
+# Subtest: ZCode preserves image pixels and surrounding text as native image blocks
+ok 43 - ZCode preserves image pixels and surrounding text as native image blocks
+  ---
+  duration_ms: 1.192546
+  type: 'test'
+  ...
+# Subtest: ZCode forwards resolved images over native RPC and rejects private remote image URLs
+ok 44 - ZCode forwards resolved images over native RPC and rejects private remote image URLs
+  ---
+  duration_ms: 62.295179
+  type: 'test'
+  ...
+# Subtest: ZCode rejects image input for text-only models before starting native inference
+ok 45 - ZCode rejects image input for text-only models before starting native inference
+  ---
+  duration_ms: 8.197873
+  type: 'test'
+  ...
+# Subtest: ZCode rejects unsupported non-image content instead of silently discarding it
+ok 46 - ZCode rejects unsupported non-image content instead of silently discarding it
+  ---
+  duration_ms: 0.966218
+  type: 'test'
+  ...
+# [DB] SQLite WAL checkpoint completed (TRUNCATE)
+# [DB] Driver: better-sqlite3 | file: /tmp/omniroute-test-KqYzWO/storage.sqlite
+# [DB] Added provider_connections.last_ping_at column
+# [DB] Added provider_connections.last_pinged_reset_key column
+# [DB] Added usage_history.combo_strategy column
+# [DB] Added call_logs.video_content_removed column
+# [DB] Added call_logs.ttft_ms column
+# [DB] Added call_logs.model_pinned column
+# [DB] Added call_logs.session_tag column
+# [DB] Added call_logs.reasoning_duration_ms column
+# [DB] Added call_logs.reasoning_effort_requested column
+# [DB] Added call_logs.reasoning_effort_upstream column
+# [DB] Added call_logs.reasoning_encrypted column
+# [DB] Added call_logs.has_content column
+# [DB] Added call_logs.usage_provenance column
+# [DB] Added call_logs.resilience_actions column
+# [DB] Changing cache_size from 65536KB to 16384KB
+# [DB] cache_size changed to 16384KB
+# [DB] auto_vacuum drift detected (configured=INCREMENTAL, live=NONE); scheduling reconcile on the next vacuum-scheduler run
+# [DB] SQLite database ready: /tmp/omniroute-test-KqYzWO/storage.sqlite (DATA_DIR=/tmp/omniroute-test-KqYzWO, SQLITE_FILE=/tmp/omniroute-test-KqYzWO/storage.sqlite)
+# [21:57:03] 📊 [32m[USAGE] ZCODE | in=3 | out=2 | account=unknown[0m
+# Subtest: native request maps model, budget and reasoning effort
+ok 47 - native request maps model, budget and reasoning effort
+  ---
+  duration_ms: 2.95757
+  type: 'test'
+  ...
+# Subtest: GLM-5.3 models expose low/medium/max and preserve native effort through the gateway
+ok 48 - GLM-5.3 models expose low/medium/max and preserve native effort through the gateway
+  ---
+  duration_ms: 0.766883
+  type: 'test'
+  ...
+# Subtest: explicit max is not downgraded by a low default in either effort field
+ok 49 - explicit max is not downgraded by a low default in either effort field
+  ---
+  duration_ms: 0.243344
+  type: 'test'
+  ...
+# Subtest: native request maps no-effort to the minimum supported low level
+ok 50 - native request maps no-effort to the minimum supported low level
+  ---
+  duration_ms: 0.20336
+  type: 'test'
+  ...
+# Subtest: official Coding Plan HTTP auth is scoped and deltas arrive before completion
+ok 51 - official Coding Plan HTTP auth is scoped and deltas arrive before completion
+  ---
+  duration_ms: 44.619663
+  type: 'test'
+  ...
+# [21:57:03] 📊 [32m[USAGE] ZCODE | in=3 | out=2 | account=unknown[0m
+# [21:57:03] 📊 [32m[USAGE] ZCODE | in=3 | out=2 | account=unknown[0m
+# Subtest: native gateway bounds stream read-ahead before the client attaches
+ok 52 - native gateway bounds stream read-ahead before the client attaches
+  ---
+  duration_ms: 66.031137
+  type: 'test'
+  ...
+# Subtest: tool output and usage translate; upstream refusal is returned without replay
+ok 53 - tool output and usage translate; upstream refusal is returned without replay
+  ---
+  duration_ms: 24.620982
+  type: 'test'
+  ...
+# Subtest: missing scoped credential and pre-aborted request do not dispatch
+ok 54 - missing scoped credential and pre-aborted request do not dispatch
+  ---
+  duration_ms: 11.017075
+  type: 'test'
+  ...
+# Subtest: consumer cancellation reaches the Coding Plan stream without replay
+ok 55 - consumer cancellation reaches the Coding Plan stream without replay
+  ---
+  duration_ms: 3.15979
+  type: 'test'
+  ...
+# Subtest: Start Plan pre-stream quota refusal falls back once to the separate Individual credential
+ok 56 - Start Plan pre-stream quota refusal falls back once to the separate Individual credential
+  ---
+  duration_ms: 4.69866
+  type: 'test'
+  ...
+# Subtest: Start Plan network or server failures are ambiguous and are not replayed on Individual
+ok 57 - Start Plan network or server failures are ambiguous and are not replayed on Individual
+  ---
+  duration_ms: 1.302072
+  type: 'test'
+  ...
+# Subtest: ZCode transport diagnostics retain error codes without leaking exception messages
+ok 58 - ZCode transport diagnostics retain error codes without leaking exception messages
+  ---
+  duration_ms: 1.487471
+  type: 'test'
+  ...
+# Subtest: Start and Individual resolve to their own endpoint and authorization scheme
+ok 59 - Start and Individual resolve to their own endpoint and authorization scheme
+  ---
+  duration_ms: 9.113714
+  type: 'test'
+  ...
+# Subtest: Individual profile accepts ZCode's canonical unversioned base URL and appends /v1/messages
+ok 60 - Individual profile accepts ZCode's canonical unversioned base URL and appends /v1/messages
+  ---
+  duration_ms: 2.00389
+  type: 'test'
+  ...
+# Subtest: Start accepts its legacy base URL alias but resolves to the official endpoint
+ok 61 - Start accepts its legacy base URL alias but resolves to the official endpoint
+  ---
+  duration_ms: 3.75798
+  type: 'test'
+  ...
+# Subtest: gateway defaults to Start then Individual while an explicit profile stays pinned
+ok 62 - gateway defaults to Start then Individual while an explicit profile stays pinned
+  ---
+  duration_ms: 0.311307
+  type: 'test'
+  ...
+# Subtest: the Individual compatibility helper remains pinned to the Individual profile
+ok 63 - the Individual compatibility helper remains pinned to the Individual profile
+  ---
+  duration_ms: 2.450033
+  type: 'test'
+  ...
+# Subtest: profile auth rejects disabled profiles, untrusted origins and malformed Start tokens
+ok 64 - profile auth rejects disabled profiles, untrusted origins and malformed Start tokens
+  ---
+  duration_ms: 5.968186
+  type: 'test'
+  ...
+# Subtest: profile auth rejects unrelated provider IDs and over-permissive configs
+ok 65 - profile auth rejects unrelated provider IDs and over-permissive configs
+  ---
+  duration_ms: 1.698788
+  type: 'test'
+  ...
+# [DB] Driver: better-sqlite3 | file: /tmp/omniroute-test-sTs3Z5/storage.sqlite
+# [DB] Added provider_connections.last_ping_at column
+# [DB] Added provider_connections.last_pinged_reset_key column
+# [DB] Added usage_history.combo_strategy column
+# [DB] Added call_logs.video_content_removed column
+# [DB] Added call_logs.ttft_ms column
+# [DB] Added call_logs.model_pinned column
+# [DB] Added call_logs.session_tag column
+# [DB] Added call_logs.reasoning_duration_ms column
+# [DB] Added call_logs.reasoning_effort_requested column
+# [DB] Added call_logs.reasoning_effort_upstream column
+# [DB] Added call_logs.reasoning_encrypted column
+# [DB] Added call_logs.has_content column
+# [DB] Added call_logs.usage_provenance column
+# [DB] Added call_logs.resilience_actions column
+# [DB] Changing cache_size from 65536KB to 16384KB
+# [DB] cache_size changed to 16384KB
+# [DB] auto_vacuum drift detected (configured=INCREMENTAL, live=NONE); scheduling reconcile on the next vacuum-scheduler run
+# [DB] SQLite database ready: /tmp/omniroute-test-sTs3Z5/storage.sqlite (DATA_DIR=/tmp/omniroute-test-sTs3Z5, SQLITE_FILE=/tmp/omniroute-test-sTs3Z5/storage.sqlite)
+# Subtest: ZCode registry retains model metadata for OAuth plan providers
+ok 66 - ZCode registry retains model metadata for OAuth plan providers
+  ---
+  duration_ms: 3.745132
+  type: 'test'
+  ...
+# Subtest: combo profile executors are independently identifiable to request monitoring
+ok 67 - combo profile executors are independently identifiable to request monitoring
+  ---
+  duration_ms: 279.368007
+  type: 'test'
+  ...
+# Subtest: ZCode Start and Individual are separate catalog routes for combo quota tracking
+ok 68 - ZCode Start and Individual are separate catalog routes for combo quota tracking
+  ---
+  duration_ms: 0.617213
+  type: 'test'
+  ...
+# Subtest: both native plan providers retain their identity and OAuth contract
+ok 69 - both native plan providers retain their identity and OAuth contract
+  ---
+  duration_ms: 0.892707
+  type: 'test'
+  ...
+1..69
+# tests 69
+# suites 0
+# pass 69
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5844.096482

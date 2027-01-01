@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: plans beat faster fallback, fallback sorts speed not last-good order
+ok 1 - plans beat faster fallback, fallback sorts speed not last-good order
+  ---
+  duration_ms: 2.754903
+  type: 'test'
+  ...
+# Subtest: no plan or disabled target is invented, account metrics remain isolated
+ok 2 - no plan or disabled target is invented, account metrics remain isolated
+  ---
+  duration_ms: 0.227553
+  type: 'test'
+  ...
+# Subtest: stale metrics do not pin, bounded ordinary-request exploration has no extra target
+ok 3 - stale metrics do not pin, bounded ordinary-request exploration has no extra target
+  ---
+  duration_ms: 0.659133
+  type: 'test'
+  ...
+# Subtest: low-success and invalid or future observations cannot win on fast errors
+ok 4 - low-success and invalid or future observations cannot win on fast errors
+  ---
+  duration_ms: 0.187481
+  type: 'test'
+  ...
+# Subtest: recent target observations decay and reset after staleness
+ok 5 - recent target observations decay and reset after staleness
+  ---
+  duration_ms: 4.657127
+  type: 'test'
+  ...
+# Subtest: expired auth suppresses repeats and admits one recovery probe
+ok 6 - expired auth suppresses repeats and admits one recovery probe
+  ---
+  duration_ms: 1.210784
+  type: 'test'
+  ...
+# Subtest: failed/cancelled recovery is released with bounded retry, not stuck or storming
+ok 7 - failed/cancelled recovery is released with bounded retry, not stuck or storming
+  ---
+  duration_ms: 0.188733
+  type: 'test'
+  ...
+# Subtest: transient status on fresh auth does not invent an auth lockout
+ok 8 - transient status on fresh auth does not invent an auth lockout
+  ---
+  duration_ms: 0.181529
+  type: 'test'
+  ...
+# Subtest: both native plan providers retain their identity and OAuth contract
+ok 9 - both native plan providers retain their identity and OAuth contract
+  ---
+  duration_ms: 0.885567
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 492.061897

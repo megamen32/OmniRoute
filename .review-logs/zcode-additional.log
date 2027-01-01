@@ -1,0 +1,172 @@
+TAP version 13
+# [DB] Driver: better-sqlite3 | file: /tmp/omniroute-test-egsy1d/storage.sqlite
+# [DB] Added provider_connections.last_ping_at column
+# [DB] Added provider_connections.last_pinged_reset_key column
+# [DB] Added usage_history.combo_strategy column
+# [DB] Added call_logs.video_content_removed column
+# [DB] Added call_logs.ttft_ms column
+# [DB] Added call_logs.model_pinned column
+# [DB] Added call_logs.session_tag column
+# [DB] Added call_logs.reasoning_duration_ms column
+# [DB] Added call_logs.reasoning_effort_requested column
+# [DB] Added call_logs.reasoning_effort_upstream column
+# [DB] Added call_logs.reasoning_encrypted column
+# [DB] Added call_logs.has_content column
+# [DB] Added call_logs.usage_provenance column
+# [DB] Added call_logs.resilience_actions column
+# [DB] Changing cache_size from 65536KB to 16384KB
+# [DB] cache_size changed to 16384KB
+# [DB] auto_vacuum drift detected (configured=INCREMENTAL, live=NONE); scheduling reconcile on the next vacuum-scheduler run
+# [DB] SQLite database ready: /tmp/omniroute-test-egsy1d/storage.sqlite (DATA_DIR=/tmp/omniroute-test-egsy1d, SQLITE_FILE=/tmp/omniroute-test-egsy1d/storage.sqlite)
+# [21:22:41] 📊 [32m[USAGE] ZCODE | in=3 | out=2 | account=unknown[0m
+# Subtest: native request maps model, budget and reasoning effort
+ok 1 - native request maps model, budget and reasoning effort
+  ---
+  duration_ms: 3.003095
+  type: 'test'
+  ...
+# Subtest: GLM-5.3 models expose low/medium/max and preserve native effort through the gateway
+ok 2 - GLM-5.3 models expose low/medium/max and preserve native effort through the gateway
+  ---
+  duration_ms: 0.770993
+  type: 'test'
+  ...
+# Subtest: explicit max is not downgraded by a low default in either effort field
+ok 3 - explicit max is not downgraded by a low default in either effort field
+  ---
+  duration_ms: 0.244113
+  type: 'test'
+  ...
+# Subtest: native request maps no-effort to the minimum supported low level
+ok 4 - native request maps no-effort to the minimum supported low level
+  ---
+  duration_ms: 0.211445
+  type: 'test'
+  ...
+# Subtest: official Coding Plan HTTP auth is scoped and deltas arrive before completion
+ok 5 - official Coding Plan HTTP auth is scoped and deltas arrive before completion
+  ---
+  duration_ms: 40.058512
+  type: 'test'
+  ...
+# [21:22:42] 📊 [32m[USAGE] ZCODE | in=3 | out=2 | account=unknown[0m
+# [21:22:42] 📊 [32m[USAGE] ZCODE | in=3 | out=2 | account=unknown[0m
+# Subtest: native gateway bounds stream read-ahead before the client attaches
+ok 6 - native gateway bounds stream read-ahead before the client attaches
+  ---
+  duration_ms: 68.276618
+  type: 'test'
+  ...
+# Subtest: tool output and usage translate; upstream refusal is returned without replay
+ok 7 - tool output and usage translate; upstream refusal is returned without replay
+  ---
+  duration_ms: 25.630965
+  type: 'test'
+  ...
+# Subtest: missing scoped credential and pre-aborted request do not dispatch
+ok 8 - missing scoped credential and pre-aborted request do not dispatch
+  ---
+  duration_ms: 9.182375
+  type: 'test'
+  ...
+# Subtest: consumer cancellation reaches the Coding Plan stream without replay
+ok 9 - consumer cancellation reaches the Coding Plan stream without replay
+  ---
+  duration_ms: 3.7508
+  type: 'test'
+  ...
+# Subtest: Start Plan pre-stream quota refusal falls back once to the separate Individual credential
+ok 10 - Start Plan pre-stream quota refusal falls back once to the separate Individual credential
+  ---
+  duration_ms: 6.130515
+  type: 'test'
+  ...
+# Subtest: Start Plan network or server failures are ambiguous and are not replayed on Individual
+ok 11 - Start Plan network or server failures are ambiguous and are not replayed on Individual
+  ---
+  duration_ms: 1.792939
+  type: 'test'
+  ...
+# Subtest: ZCode transport diagnostics retain error codes without leaking exception messages
+ok 12 - ZCode transport diagnostics retain error codes without leaking exception messages
+  ---
+  duration_ms: 2.092221
+  type: 'test'
+  ...
+# Subtest: Start and Individual resolve to their own endpoint and authorization scheme
+ok 13 - Start and Individual resolve to their own endpoint and authorization scheme
+  ---
+  duration_ms: 13.889824
+  type: 'test'
+  ...
+# Subtest: Individual profile accepts ZCode's canonical unversioned base URL and appends /v1/messages
+ok 14 - Individual profile accepts ZCode's canonical unversioned base URL and appends /v1/messages
+  ---
+  duration_ms: 2.902216
+  type: 'test'
+  ...
+# Subtest: Start accepts its legacy base URL alias but resolves to the official endpoint
+ok 15 - Start accepts its legacy base URL alias but resolves to the official endpoint
+  ---
+  duration_ms: 4.44726
+  type: 'test'
+  ...
+# Subtest: gateway defaults to Start then Individual while an explicit profile stays pinned
+ok 16 - gateway defaults to Start then Individual while an explicit profile stays pinned
+  ---
+  duration_ms: 0.406544
+  type: 'test'
+  ...
+# Subtest: the Individual compatibility helper remains pinned to the Individual profile
+ok 17 - the Individual compatibility helper remains pinned to the Individual profile
+  ---
+  duration_ms: 3.799401
+  type: 'test'
+  ...
+# Subtest: profile auth rejects disabled profiles, untrusted origins and malformed Start tokens
+ok 18 - profile auth rejects disabled profiles, untrusted origins and malformed Start tokens
+  ---
+  duration_ms: 8.838192
+  type: 'test'
+  ...
+# Subtest: profile auth rejects unrelated provider IDs and over-permissive configs
+ok 19 - profile auth rejects unrelated provider IDs and over-permissive configs
+  ---
+  duration_ms: 2.337085
+  type: 'test'
+  ...
+# [DB] Driver: better-sqlite3 | file: /tmp/omniroute-zcode-virtual-quota-lMIsc7/storage.sqlite
+# [DB] Added provider_connections.last_ping_at column
+# [DB] Added provider_connections.last_pinged_reset_key column
+# [DB] Added usage_history.combo_strategy column
+# [DB] Added call_logs.video_content_removed column
+# [DB] Added call_logs.ttft_ms column
+# [DB] Added call_logs.model_pinned column
+# [DB] Added call_logs.session_tag column
+# [DB] Added call_logs.reasoning_duration_ms column
+# [DB] Added call_logs.reasoning_effort_requested column
+# [DB] Added call_logs.reasoning_effort_upstream column
+# [DB] Added call_logs.reasoning_encrypted column
+# [DB] Added call_logs.has_content column
+# [DB] Added call_logs.usage_provenance column
+# [DB] Added call_logs.resilience_actions column
+# [DB] Changing cache_size from 65536KB to 16384KB
+# [DB] cache_size changed to 16384KB
+# [DB] auto_vacuum drift detected (configured=INCREMENTAL, live=NONE); scheduling reconcile on the next vacuum-scheduler run
+# [DB] SQLite database ready: /tmp/omniroute-zcode-virtual-quota-lMIsc7/storage.sqlite (DATA_DIR=/tmp/omniroute-zcode-virtual-quota-lMIsc7, SQLITE_FILE=/tmp/omniroute-zcode-virtual-quota-lMIsc7/storage.sqlite)
+# [DB] SQLite WAL checkpoint completed (TRUNCATE)
+# Subtest: virtual ZCode Start appears in dashboard and native quota reads back through API/cache
+ok 20 - virtual ZCode Start appears in dashboard and native quota reads back through API/cache
+  ---
+  duration_ms: 216.528438
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2850.759645

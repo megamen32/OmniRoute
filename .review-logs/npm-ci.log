@@ -1,0 +1,5 @@
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'license-checker-rseidelsohn@5.0.1',
+npm warn EBADENGINE   required: { node: '>=24', npm: '>=11' },
+npm warn EBADENGINE   current: { node: 'v22.22.2', npm: '10.9.7' }
+npm warn EBADENGINE }

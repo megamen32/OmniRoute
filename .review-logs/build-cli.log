@@ -1,0 +1,19 @@
+
+> omniroute@3.8.53 build:cli
+> node --import tsx scripts/build/prepublish.ts
+
+🔨 OmniRoute — Building for npm publish...
+
+  🏗️  .build/next/standalone not found — running `npm run build` once...
+▲ Next.js 16.4.2 (Turbopack)
+[MDX] generated files in 44.051332ms
+✓ Running next.config.mjs took 583ms
+- Experiments (use with caution):
+  · optimizePackageImports
+  · proxyClientMaxBodySize: "512mb"
+  · proxyTimeout: 600000
+  · serverActions
+  ✓ webpackBuildWorker
+  ✓ webpackMemoryOptimizations
+
+  Creating an optimized production build ...
